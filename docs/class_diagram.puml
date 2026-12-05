@@ -51,6 +51,7 @@ class EditorView {
   - renderer: PlainTextRenderer
   + draw()
   + set_message(message)
+  + restore_terminal_cursor()
 }
 
 class CursesAdapter <<Adapter>> {
@@ -59,6 +60,8 @@ class CursesAdapter <<Adapter>> {
   + write(y, x, text)
   + move_cursor(y, x)
   + show_cursor(visible)
+  + set_cursor_style(shape, blink)
+  + reset_cursor_style()
 }
 
 interface Command {
