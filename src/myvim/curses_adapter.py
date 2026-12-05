@@ -54,6 +54,15 @@ class CursesAdapter:
         except curses.error:
             pass
 
+    def highlight(self, y, x, attr=curses.A_REVERSE):
+        """Apply an attribute to one cell without replacing its character."""
+        if not (0 <= y < self.height and 0 <= x < self.width):
+            return
+        try:
+            self.window.chgat(y, x, 1, attr)
+        except (AttributeError, curses.error):
+            pass
+
     def move_cursor(self, y, x):
         if self.height and self.width:
             row = min(max(y, 0), self.height - 1)
