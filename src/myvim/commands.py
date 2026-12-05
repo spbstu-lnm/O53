@@ -9,6 +9,20 @@ class Command(ABC):
         raise NotImplementedError
 
 
+
+class ModelActionCommand(Command):
+    """Wrap a model operation in the Command interface."""
+
+    def __init__(self, method_name, *args):
+        self.method_name = method_name
+        self.args = args
+
+    def execute(self, controller, argument=""):
+        return getattr(controller.model, self.method_name)(*self.args)
+
+    def __str__(self):
+        return self.method_name
+
 class SaveCommand(Command):
     def execute(self, controller, argument=""):
         controller.model.save(argument or None)
