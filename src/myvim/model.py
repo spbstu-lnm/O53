@@ -17,8 +17,12 @@ class EditorModel:
         self.undo_stack = []
         self.redo_stack = []
         self.saved_state = ((b"",), False)
+        self._checkpoint_line = 0
+        self._checkpoint_data = b""
         if filename:
             self.open(filename)
+        else:
+            self._capture_line_checkpoint()
 
     @property
     def current_line(self): return self.lines[self.cursor_line]
@@ -55,6 +59,7 @@ class EditorModel:
         self.modified = False
         self.undo_stack.clear()
         self.redo_stack.clear()
+        self._capture_line_checkpoint()
 
     def save(self, filename=None):
         target = filename or self.filename or "untitled.txt"
@@ -65,9 +70,16 @@ class EditorModel:
         self.saved_state = self._state()
         self.modified = False
 
+    def _capture_line_checkpoint(self):
+        self._checkpoint_line = self.cursor_line
+        self._checkpoint_data = self.current_line.to_bytes()
+
     def move(self, line, column):
+        old_line = self.cursor_line
         self.cursor_line = min(max(line, 0), len(self.lines)-1)
         self.cursor_column = min(max(column, 0), len(self.current_line))
+        if self.cursor_line != old_line:
+            self._capture_line_checkpoint()
 
     def move_horizontal(self, offset): self.move(self.cursor_line, self.cursor_column+offset)
     def move_vertical(self, offset): self.move(self.cursor_line+offset, self.cursor_column)
@@ -149,6 +161,7 @@ class EditorModel:
         self.cursor_column = 0
         self.trailing_newline = False
         self._update_modified()
+        self._capture_line_checkpoint()
 
     def open_line_below(self):
         self._remember()
@@ -157,6 +170,7 @@ class EditorModel:
         self.cursor_column = 0
         self.trailing_newline = False
         self._update_modified()
+        self._capture_line_checkpoint()
 
     def backspace(self):
         if self.cursor_column:
@@ -172,6 +186,7 @@ class EditorModel:
             self.cursor_column = previous
         else: return
         self._update_modified()
+        self._capture_line_checkpoint()
 
     def delete_char(self):
         if self.cursor_column < len(self.current_line):
@@ -198,6 +213,7 @@ class EditorModel:
             self.cursor_line = min(self.cursor_line, len(self.lines)-1)
         self.cursor_column = min(self.cursor_column, len(self.current_line))
         self._update_modified()
+        self._capture_line_checkpoint()
 
     def copy_line(self): self.yank = self.current_line.to_bytes() + b"\n"
     def copy_word(self):
@@ -216,6 +232,8 @@ class EditorModel:
             self.current_line.insert(index, self.yank)
             self.cursor_column = index + len(self.yank)-1
         self._update_modified()
+        if self.yank.endswith(b"\\n"):
+            self._capture_line_checkpoint()
 
     def replace_char(self, value):
         if self.cursor_column < len(self.current_line):
@@ -249,13 +267,25 @@ class EditorModel:
         if self.undo_stack:
             self.redo_stack.append(self._state())
             self._restore(self.undo_stack.pop())
+            self._capture_line_checkpoint()
 
-    def undo_line(self): self.undo()
+    def undo_line(self):
+        if self._checkpoint_line != self.cursor_line:
+            self._capture_line_checkpoint()
+            return
+        if self.current_line.to_bytes() == self._checkpoint_data:
+            return
+        self._remember()
+        self.lines[self.cursor_line] = ByteString(self._checkpoint_data)
+        self.cursor_column = min(self.cursor_column, len(self.current_line))
+        self._update_modified()
+        self._capture_line_checkpoint()
 
     def revert(self):
         self._restore(self.saved_state)
         self.undo_stack.clear()
         self.redo_stack.clear()
+        self._capture_line_checkpoint()
 
     def numbered_lines(self):
         width = len(str(len(self.lines)))
