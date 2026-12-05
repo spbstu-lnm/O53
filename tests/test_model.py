@@ -67,7 +67,7 @@ def test_undo_and_revert(tmp_path):
 def test_large_file_over_512_kib_is_preserved(tmp_path):
     source = tmp_path / "large.txt"
     target = tmp_path / "large-copy.txt"
-    payload = (b"0123456789abcdef" * 4096) + b"\\n" + (b"line\\n" * 12000)
+    payload = (b"0123456789abcdef\n" * 40000) + (b"line\n" * 12000)
     assert len(payload) > 512 * 1024
     source.write_bytes(payload)
     model = EditorModel(str(source))
@@ -79,9 +79,33 @@ def test_large_file_over_512_kib_is_preserved(tmp_path):
 def test_undo_line_restores_checkpoint_without_undoing_other_lines():
     model = EditorModel()
     model.lines = [ByteString(b"first"), ByteString(b"second")]
+    model.saved_state = model._state()
     model.move(1, 0)
     model.insert_bytes(b" changed")
     model.undo_line()
     assert model.lines[0].to_bytes() == b"first"
     assert model.lines[1].to_bytes() == b"second"
     assert not model.modified
+
+
+
+def test_vertical_motion_restores_preferred_column():
+    model = EditorModel()
+    model.lines = [ByteString(b"abcdefgh"), ByteString(b"xy"), ByteString(b"12345678")]
+    model.move(0, 6)
+    model.move_vertical(1)
+    assert (model.cursor_line, model.cursor_column) == (1, 2)
+    model.move_vertical(1)
+    assert (model.cursor_line, model.cursor_column) == (2, 6)
+
+
+def test_undo_line_checkpoint_survives_backspace():
+    model = EditorModel()
+    model.insert_bytes(b"original")
+    model.undo_stack.clear()
+    model._capture_line_checkpoint()
+    model.move(0, len(model.current_line))
+    model.insert_bytes(b"!")
+    model.backspace()
+    model.undo_line()
+    assert model.current_line.to_bytes() == b"original"
