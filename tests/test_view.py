@@ -11,3 +11,40 @@ def test_syntax_decorator_splits_keyword_and_plain_text():
     parts = renderer.render("return value")
     assert parts[0][0] == "return"
     assert parts[1] == (" value", 0)
+
+class DummyWindow:
+    def getmaxyx(self):
+        return 24, 80
+
+    def erase(self):
+        pass
+
+    def addstr(self, y, x, text, attr=0):
+        pass
+
+    def move(self, y, x):
+        pass
+
+    def refresh(self):
+        pass
+
+
+def test_view_switches_cursor_shape_between_normal_and_insert(monkeypatch):
+    from myvim.model import EditorModel
+    from myvim.view import EditorView
+
+    view = EditorView(DummyWindow(), EditorModel())
+    styles = []
+    monkeypatch.setattr(
+        view.ui,
+        "set_cursor_style",
+        lambda shape, blink=True: styles.append((shape, blink)),
+    )
+
+    view.draw()
+    assert styles[-1] == ("block", True)
+
+    view.mode = "INSERT"
+    view.draw()
+    assert styles[-1] == ("line", True)
+
