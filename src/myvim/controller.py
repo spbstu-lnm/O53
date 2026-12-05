@@ -29,6 +29,9 @@ class EditorController:
         self.history.add(command)
         return result
 
+    def _move_page(self, direction):
+        lines = max(1, self.view.ui.height - 2)
+        self._execute_action("move_vertical", direction * lines)
 
     def _insert_mode(self, mode="INSERT"):
         self.view.mode = mode
@@ -100,6 +103,12 @@ class EditorController:
 
     def _insert_key(self, key):
         if key == 27: self.view.mode = "NORMAL"; self.view.set_message("")
+        elif key == curses.KEY_RIGHT: self._execute_action("move_horizontal", 1)
+        elif key == curses.KEY_LEFT: self._execute_action("move_horizontal", -1)
+        elif key == curses.KEY_UP: self._execute_action("move_vertical", -1)
+        elif key == curses.KEY_DOWN: self._execute_action("move_vertical", 1)
+        elif key == curses.KEY_PPAGE: self._move_page(-1)
+        elif key == curses.KEY_NPAGE: self._move_page(1)
         elif key in (curses.KEY_BACKSPACE, 127, 8): self._execute_action("backspace")
         elif key in (10, 13, curses.KEY_ENTER): self._execute_action("insert_newline")
         elif key == 9: self._execute_action("insert_bytes", b"\t")
@@ -168,8 +177,8 @@ class EditorController:
         elif key == ord("N") and self.last_search:
             if not self._execute_action("search", self.last_search, not self.last_search_forward, False):
                 self.view.set_message("Pattern not found")
-        elif key == curses.KEY_PPAGE: self._execute_action("move_vertical", -max(1, self.view.ui.height-2))
-        elif key == curses.KEY_NPAGE: self._execute_action("move_vertical", max(1, self.view.ui.height-2))
+        elif key == curses.KEY_PPAGE: self._move_page(-1)
+        elif key == curses.KEY_NPAGE: self._move_page(1)
         elif key == ord("g"): self.pending = "g"
         elif key == ord("G"): self._execute_action("move", self.model.line_count-1, 0)
         elif ord("1") <= key <= ord("9"): self.pending = chr(key)
