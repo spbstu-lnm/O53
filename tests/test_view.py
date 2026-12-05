@@ -1,4 +1,9 @@
-from myvim.view import PlainTextRenderer, SyntaxHighlightingDecorator
+from myvim.model import EditorModel
+from myvim.view import (
+    EditorView,
+    PlainTextRenderer,
+    SyntaxHighlightingDecorator,
+)
 
 
 def test_plain_renderer_keeps_text_unchanged():
@@ -11,6 +16,7 @@ def test_syntax_decorator_splits_keyword_and_plain_text():
     parts = renderer.render("return value")
     assert parts[0][0] == "return"
     assert parts[1] == (" value", 0)
+
 
 class DummyWindow:
     def getmaxyx(self):
@@ -30,9 +36,6 @@ class DummyWindow:
 
 
 def test_view_switches_cursor_shape_between_normal_and_insert(monkeypatch):
-    from myvim.model import EditorModel
-    from myvim.view import EditorView
-
     view = EditorView(DummyWindow(), EditorModel())
     events = []
     monkeypatch.setattr(
