@@ -45,6 +45,14 @@ class SyntaxHighlightingDecorator:
 
 class EditorView:
     TAB_WIDTH = 8
+    HELP_TEXT = (
+        "MyVim help: press q or ESC to close",
+        "Navigation: arrows, h j k l, ^ 0 $, w b gg G NG, PgUp PgDn",
+        "Edit: i I A o S r x diw dd yy yw p u U",
+        "Search: /text<Enter>, ?text<Enter>, n, N",
+        "Ex: :o file, :w [file], :x, :wq!, :q, :q!, :e!, :number",
+        "Options: :set num, :sy, :h",
+    )
 
     @classmethod
     def _expand_tabs(cls, text, column=0):
@@ -96,6 +104,16 @@ class EditorView:
         renderer = self.syntax_renderer if self.model.syntax_highlight else self.plain_renderer
         return renderer.render(text)
 
+    def _draw_help(self):
+        """Render help as a separate screen instead of over the file buffer."""
+        for row, line in enumerate(self.HELP_TEXT):
+            if row >= self.ui.height:
+                break
+            self.ui.write(row, 0, line[:self.ui.width])
+
+        self.ui.show_cursor(False)
+        self.ui.refresh()
+
     def draw(self):
         self.ui.refresh_size()
         self.ui.clear()
@@ -105,6 +123,10 @@ class EditorView:
             self.ui.show_cursor(False)
             self.ui.refresh()
             return
+        if self.mode == "HELP":
+            self._draw_help()
+            return
+
         command_mode = self.mode in ("COMMAND", "SEARCH_FORWARD", "SEARCH_BACKWARD")
         visible = height - (2 if command_mode else 1)
         if self.model.cursor_line < self.top_line:
@@ -112,8 +134,9 @@ class EditorView:
         if self.model.cursor_line >= self.top_line + visible:
             self.top_line = self.model.cursor_line - visible + 1
         for screen_row in range(visible):
-            index = self.top_line+screen_row
-            if index >= self.model.line_count: break
+            index = self.top_line + screen_row
+            if index >= self.model.line_count:
+                break
             text = self.model.lines[index].to_bytes().decode("latin-1")
             prefix = f"{index+1:>5} " if self.model.numbered else ""
             self.ui.write(screen_row, 0, prefix, curses.A_DIM)
@@ -147,17 +170,6 @@ class EditorView:
             prompt_text = (prompt + value).ljust(width)[:width]
             self.ui.write(height - 1, 0, prompt_text, curses.A_REVERSE)
             self.ui.move_cursor(height-1, min(len(prompt+value), width-1))
-        elif self.mode == "HELP":
-            help_text = [
-                "MyVim help: press q or ESC to close",
-                "Navigation: arrows, h j k l, ^ 0 $, w b gg G NG, PgUp PgDn",
-                "Edit: i I A o S r x diw dd yy yw p u U",
-                "Search: /text<Enter>, ?text<Enter>, n, N",
-                "Ex: :o file, :w [file], :x, :wq!, :q, :q!, :e!, :number",
-                "Options: :set num, :sy, :h",
-            ]
-            for y, line in enumerate(help_text[:visible]):
-                self.ui.write(y, 0, line[:width])
         else:
             offset = (
                 len(f"{self.model.cursor_line + 1:>5} ")
