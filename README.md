@@ -1,37 +1,105 @@
 # MyVim
 
-A Vim-like TUI text editor for OOP Lab 3. The application follows MVC:
-EditorModel stores document data, EditorController handles input and commands,
-and EditorView renders the screen through a curses adapter.
+A Vim-like terminal text editor for OOP Laboratory Work 3. The application
+follows the Model-View-Controller (MVC) architecture:
 
-## Build and run
+- EditorModel stores and edits document data.
+- EditorController translates keyboard input into model operations and commands.
+- EditorView renders the document and status line through the curses adapter.
 
-Python 3.10+, a C++17 compiler and pybind11 are required.
+## Requirements
+
+- Python 3.10 or newer
+- A C++17 compiler
+- Python development headers
+- pybind11
+- pytest for tests
+
+The editor uses the MyString implementation from OOP51. Its C++ source and
+Python binding are included in native/ so the extension can be built with the
+project rather than relying on an external checkout.
+
+## Installation
+
+On Linux:
 
     python3 -m venv .venv
     . .venv/bin/activate
     python -m pip install -r requirements.txt
     python -m pip install -e .
+
+Run the editor:
+
     python -m myvim [filename]
 
-## Commands
+or:
 
-Normal mode: arrows or h/j/k/l, ^/0, $, w, b, gg, G, NG, PageUp/PageDown,
-x, diw, dd, yy, yw, p, u, U.
+    myvim [filename]
 
-Insert mode: i, I, A, o, S, r; Esc returns to normal mode.
+## Normal mode
 
-Search: /text and ?text followed by Enter; n and N repeat in the direct
-and opposite directions.
+Navigation: arrow keys or h, j, k, l; ^ or 0 to move to the beginning of a
+line; $ to move to its end; w and b for word navigation; gg for the first
+line; G for the last line; NG for line N; PageUp and PageDown for screen
+navigation.
 
-Ex commands: :o filename, :w [filename], :x, :wq!, :q, :q!, :e!,
-:number, :set num, :sy, :h.
+Editing: x deletes a character; diw deletes a word and following spaces;
+dd deletes a line; yy copies a line; yw copies a word; p pastes; u undoes the
+last operation; U restores the current line to its checkpoint.
 
-The editor reads and writes raw bytes. Python strings are used only through a
-Latin-1 one-to-one mapping. The MyString implementation is C-string based and
-cannot store embedded NUL bytes; ByteString reports this limitation when the
-native extension is active.
+## Insert mode
+
+- i: insert before the cursor.
+- I: insert at the beginning of the line.
+- A: insert at the end of the line.
+- o: open a new line below and insert.
+- S: clear the current line and insert.
+- r: replace one character.
+
+Press Esc to return to normal mode.
+
+## Search
+
+/text searches forward and ?text searches backward. Press Enter to run a
+search. n repeats in the same direction and N repeats in the opposite
+direction. Press Esc to cancel search input.
+
+## Ex commands
+
+- :o filename: open a file.
+- :w [filename]: save to the current or specified file.
+- :x and :wq!: save and quit.
+- :q: quit only when there are no unsaved changes.
+- :q!: quit without saving.
+- :e!: discard changes and restore the saved document.
+- :number: jump to the specified line.
+- :set num: toggle line numbering.
+- :sy: enable lightweight syntax highlighting.
+- :h: show help.
+
+## Architecture and design patterns
+
+The project uses MVC, an Adapter (CursesAdapter) around curses, Command
+objects for ex commands and normal-mode model actions, Decorators for
+additional string operations and syntax highlighting, and a Singleton
+(CommandHistory) for command history.
+
+The class diagram is in docs/class_diagram.puml.
 
 ## Tests
 
-Run pytest. UML class diagram: docs/class_diagram.puml.
+Run the unit tests:
+
+    python -m pytest -q
+
+The suite covers byte-oriented editing, navigation, search, undo/revert,
+command handling, decorators, and round-tripping a text file larger than
+512 KiB.
+
+## Byte handling
+
+Documents are read and written in binary mode. Each byte is mapped one-to-one
+to a Python character with Latin-1 only for terminal presentation, so no
+multibyte decoding changes the underlying document. The OOP51 MyString
+implementation is C-string based and therefore cannot represent embedded NUL
+bytes; this limitation is reported by the native adapter.
