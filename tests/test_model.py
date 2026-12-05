@@ -1,11 +1,15 @@
+import pytest
+
 from myvim.model import EditorModel
 from myvim.strings import ByteString
+
 
 
 def test_bytestring_one_byte_values():
     value = ByteString(b"abc\xff")
     assert len(value) == 4
     assert value.to_bytes() == b"abc\xff"
+
 
 def test_new_document_uses_extensionless_untitled_name(tmp_path, monkeypatch):
     model = EditorModel()
@@ -52,6 +56,7 @@ def test_crlf_round_trip(tmp_path):
     model.save(str(target))
     assert target.read_bytes() == source.read_bytes()
 
+
 def test_insert_newline_preserves_existing_final_newline(tmp_path):
     source = tmp_path / "source.txt"
     target = tmp_path / "target.txt"
@@ -79,9 +84,6 @@ def test_open_line_below_preserves_existing_final_newline(tmp_path):
 
 
 def test_embedded_nul_is_rejected_by_bytestring():
-    import pytest
-    from myvim.strings import ByteString
-
     with pytest.raises(ValueError, match="embedded NUL"):
         ByteString(b"left\0right")
 
