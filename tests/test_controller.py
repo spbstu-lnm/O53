@@ -1,6 +1,7 @@
 from myvim.controller import EditorController
 from myvim.model import EditorModel
 from myvim.strings import ByteString
+from myvim.history import CommandHistory
 
 
 class DummyUI:
@@ -14,10 +15,13 @@ class DummyView:
         self.search_buffer = ""
         self.status_message = ""
         self.ui = DummyUI()
-    def set_message(self, value): self.status_message = value
+
+    def set_message(self, value):
+        self.status_message = value
 
 
 def setup():
+    CommandHistory().clear()
     model, view = EditorModel(), DummyView()
     return model, view, EditorController(model, view)
 
@@ -62,13 +66,18 @@ def test_set_num_and_force_quit():
 def test_ng_gg_dd_and_r():
     model, view, controller = setup()
     model.lines = [ByteString(str(i).encode()) for i in range(1, 12)]
-    controller.handle_key(ord("1")); controller.handle_key(ord("0")); controller.handle_key(ord("G"))
+    controller.handle_key(ord("1"))
+    controller.handle_key(ord("0"))
+    controller.handle_key(ord("G"))
     assert model.cursor_line == 9
-    controller.handle_key(ord("g")); controller.handle_key(ord("g"))
+    controller.handle_key(ord("g"))
+    controller.handle_key(ord("g"))
     assert model.cursor_line == 0
-    controller.handle_key(ord("d")); controller.handle_key(ord("d"))
+    controller.handle_key(ord("d"))
+    controller.handle_key(ord("d"))
     assert model.lines[0].to_bytes() == b"2"
-    controller.handle_key(ord("r")); controller.handle_key(ord("X"))
+    controller.handle_key(ord("r"))
+    controller.handle_key(ord("X"))
     assert model.lines[0].to_bytes() == b"X"
     assert view.mode == "NORMAL"
 
@@ -76,7 +85,21 @@ def test_ng_gg_dd_and_r():
 def test_numeric_ex_command_jumps_to_line():
     model, view, controller = setup()
     model.lines = [ByteString(str(i).encode()) for i in range(1, 15)]
-    controller.view.mode = "COMMAND"
-    controller.view.command_buffer = "12"
+    view.mode, view.command_buffer = "COMMAND", "12"
     controller.handle_key(10)
     assert model.cursor_line == 11
+
+
+def test_command_prefix_is_cleared_after_invalid_continuation():
+    model, view, controller = setup()
+    controller.handle_key(ord("g"))
+    controller.handle_key(ord("x"))
+    controller.handle_key(ord("g"))
+    assert controller.pending == "g"
+    assert model.cursor_line == 0
+
+
+def test_history_records_normal_mode_commands():
+    _, _, controller = setup()
+    controller.handle_key(ord("l"))
+    assert CommandHistory().entries[-1] == "move_horizontal"
