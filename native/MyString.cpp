@@ -51,15 +51,15 @@ void Reverse(char* data, size_t first, size_t last) {
 MyString::MyString() : len_(0), buf_(nullptr), capacity_(0) {}
 
 
-MyString::MyString(const char* source) 
+MyString::MyString(const char* source)
 	: MyString(source, static_cast<int>(SourceLength(source))) {}
 
 
-MyString::MyString(const std::string& source) 
+MyString::MyString(const std::string& source)
 	: MyString(source.c_str(), static_cast<int>(source.size())) {}
 
 
-MyString::MyString(const MyString& source) 
+MyString::MyString(const MyString& source)
 	: MyString(source.c_str(), static_cast<int>(source.size())) {}
 
 
@@ -101,11 +101,11 @@ MyString::MyString(const char* source, int count) : MyString() {
 }
 
 
-MyString::MyString(const std::string& source, int count) 
+MyString::MyString(const std::string& source, int count)
 	: MyString(source.c_str(), count) {}
 
 
-MyString::MyString(const MyString& source, int count) 
+MyString::MyString(const MyString& source, int count)
 	: MyString(source.c_str(), count) {}
 
 
@@ -204,7 +204,7 @@ void MyString::shrink_to_fit() {
 
 
 char* MyString::c_str() {
-	return buf_ == nullptr ? const_cast<char*>(cEmptyString) : buf_; 
+	return buf_ == nullptr ? const_cast<char*>(cEmptyString) : buf_;
 }
 
 
@@ -237,8 +237,8 @@ void MyString::insert(int index, int count, char character) {
 
 		if (index > 0) {
 			std::memcpy(
-				buffer.get(), 
-				c_str(), 
+				buffer.get(),
+				c_str(),
 				static_cast<size_t>(index)
 			);
 		}
@@ -249,8 +249,8 @@ void MyString::insert(int index, int count, char character) {
 
 		if (len_ > static_cast<size_t>(index)) {
 			std::memcpy(
-				buffer.get() + index + added, 
-				c_str() + index, 
+				buffer.get() + index + added,
+				c_str() + index,
 				len_ - static_cast<size_t>(index)
 			);
 		}
@@ -263,48 +263,48 @@ void MyString::insert(int index, int count, char character) {
 		capacity_ = new_capacity;
 	} else {
 		std::memmove(buf_ + index + added, buf_ + index, len_ - static_cast<size_t>(index) + 1);
-		
+
 		for (size_t i = 0; i < added; ++i) {
 			buf_[static_cast<size_t>(index) + i] = character;
 		}
 	}
-	
+
 	len_ = new_length;
 }
 
 
-void MyString::insert(int i, const char* s) { 
+void MyString::insert(int i, const char* s) {
 	int count = static_cast<int>(SourceLength(s));
-	insert(i, s, 0, count); 
+	insert(i, s, 0, count);
 }
 
 
-void MyString::insert(int i, const std::string& s) { 
-	insert(i, s.c_str()); 
+void MyString::insert(int i, const std::string& s) {
+	insert(i, s.c_str());
 }
 
 
-void MyString::insert(int i, const MyString& s) { 
-	insert(i, s.c_str()); 
+void MyString::insert(int i, const MyString& s) {
+	insert(i, s.c_str());
 }
 
 
-void MyString::insert(int i, const char* s, int n) { 
-	insert(i, s, 0, n); 
+void MyString::insert(int i, const char* s, int n) {
+	insert(i, s, 0, n);
 }
 
 
-void MyString::insert(int i, const std::string& s, int n) { 
-	insert(i, s.c_str(), n); 
+void MyString::insert(int i, const std::string& s, int n) {
+	insert(i, s.c_str(), n);
 }
 
 
-void MyString::insert(int i, const MyString& s, int n) { 
-	insert(i, s.c_str(), n); 
+void MyString::insert(int i, const MyString& s, int n) {
+	insert(i, s.c_str(), n);
 }
 
 
-void MyString::insert(int index, const char* source, int source_index, int count) { 
+void MyString::insert(int index, const char* source, int source_index, int count) {
 	CheckSource(source);
 	CheckRange(index, 0, len_);
 
@@ -375,63 +375,63 @@ void MyString::insert(int index, const char* source, int source_index, int count
 }
 
 
-void MyString::insert(int i, const std::string& s, int si, int n) { 
-	insert(i, s.c_str(), si, n); 
+void MyString::insert(int i, const std::string& s, int si, int n) {
+	insert(i, s.c_str(), si, n);
 }
 
 
-void MyString::insert(int i, const MyString& s, int si, int n) { 
-	insert(i, s.c_str(), si, n); 
+void MyString::insert(int i, const MyString& s, int si, int n) {
+	insert(i, s.c_str(), si, n);
 }
 
 
-void MyString::append(int count, char character) { 
-	insert(static_cast<int>(len_), count, character); 
+void MyString::append(int count, char character) {
+	insert(static_cast<int>(len_), count, character);
 }
 
 
-void MyString::append(const char* source) { 
-	insert(static_cast<int>(len_), source); 
+void MyString::append(const char* source) {
+	insert(static_cast<int>(len_), source);
 }
 
 
-void MyString::append(const std::string& source) { 
-	append(source.c_str()); 
+void MyString::append(const std::string& source) {
+	append(source.c_str());
 }
 
 
-void MyString::append(const MyString& source) { 
-	append(source.c_str()); 
+void MyString::append(const MyString& source) {
+	append(source.c_str());
 }
 
 
-void MyString::append(const char* source, int count) { 
-	insert(static_cast<int>(len_), source, count); 
+void MyString::append(const char* source, int count) {
+	insert(static_cast<int>(len_), source, count);
 }
 
 
-void MyString::append(const std::string& source, int count) { 
-	append(source.c_str(), count); 
+void MyString::append(const std::string& source, int count) {
+	append(source.c_str(), count);
 }
 
 
-void MyString::append(const MyString& source, int count) { 
-	append(source.c_str(), count); 
+void MyString::append(const MyString& source, int count) {
+	append(source.c_str(), count);
 }
 
 
-void MyString::append(const char* source, int si, int count) { 
-	insert(static_cast<int>(len_), source, si, count); 
+void MyString::append(const char* source, int si, int count) {
+	insert(static_cast<int>(len_), source, si, count);
 }
 
 
-void MyString::append(const std::string& source, int si, int count) { 
-	append(source.c_str(), si, count); 
+void MyString::append(const std::string& source, int si, int count) {
+	append(source.c_str(), si, count);
 }
 
 
-void MyString::append(const MyString& source, int si, int count) { 
-	append(source.c_str(), si, count); 
+void MyString::append(const MyString& source, int si, int count) {
+	append(source.c_str(), si, count);
 }
 
 
@@ -442,8 +442,8 @@ void MyString::erase(int index, int count) {
 
 	if (count > 0) {
 		std::memmove(
-			buf_ + index, 
-			buf_ + index + count, 
+			buf_ + index,
+			buf_ + index + count,
 			remaining - static_cast<size_t>(index) + 1
 		);
 
@@ -452,33 +452,33 @@ void MyString::erase(int index, int count) {
 }
 
 
-void MyString::replace(int i, int n, const char* s) { 
-	replace(i, n, s, 0, static_cast<int>(SourceLength(s))); 
+void MyString::replace(int i, int n, const char* s) {
+	replace(i, n, s, 0, static_cast<int>(SourceLength(s)));
 }
 
 
-void MyString::replace(int i, int n, const std::string& s) { 
-	replace(i, n, s.c_str()); 
+void MyString::replace(int i, int n, const std::string& s) {
+	replace(i, n, s.c_str());
 }
 
 
-void MyString::replace(int i, int n, const MyString& s) { 
-	replace(i, n, s.c_str()); 
+void MyString::replace(int i, int n, const MyString& s) {
+	replace(i, n, s.c_str());
 }
 
 
-void MyString::replace(int i, int n, const char* s, int sn) { 
-	replace(i, n, s, 0, sn); 
+void MyString::replace(int i, int n, const char* s, int sn) {
+	replace(i, n, s, 0, sn);
 }
 
 
-void MyString::replace(int i, int n, const std::string& s, int sn) { 
-	replace(i, n, s.c_str(), sn); 
+void MyString::replace(int i, int n, const std::string& s, int sn) {
+	replace(i, n, s.c_str(), sn);
 }
 
 
-void MyString::replace(int i, int n, const MyString& s, int sn) { 
-	replace(i, n, s.c_str(), sn); 
+void MyString::replace(int i, int n, const MyString& s, int sn) {
+	replace(i, n, s.c_str(), sn);
 }
 
 
@@ -495,13 +495,13 @@ void MyString::replace(int index, int count, const char* source, int source_inde
 }
 
 
-void MyString::replace(int i, int n, const std::string& s, int si, int sn) { 
-	replace(i, n, s.c_str(), si, sn); 
+void MyString::replace(int i, int n, const std::string& s, int si, int sn) {
+	replace(i, n, s.c_str(), si, sn);
 }
 
 
-void MyString::replace(int i, int n, const MyString& s, int si, int sn) { 
-	replace(i, n, s.c_str(), si, sn); 
+void MyString::replace(int i, int n, const MyString& s, int si, int sn) {
+	replace(i, n, s.c_str(), si, sn);
 }
 
 
@@ -519,69 +519,69 @@ MyString MyString::substr(int index, int count) const {
 }
 
 
-MyString MyString::operator+(const MyString& source) const { 
-	MyString result(*this); 
-	
-	result.append(source); 
-	
-	return result; 
+MyString MyString::operator+(const MyString& source) const {
+	MyString result(*this);
+
+	result.append(source);
+
+	return result;
 }
 
 
-MyString MyString::operator+(const char* source) const { 
-	MyString result(*this); 
-	
-	result.append(source); 
-	
-	return result; 
+MyString MyString::operator+(const char* source) const {
+	MyString result(*this);
+
+	result.append(source);
+
+	return result;
 }
 
 
-MyString MyString::operator+(const std::string& source) const { 
-	return *this + source.c_str(); 
+MyString MyString::operator+(const std::string& source) const {
+	return *this + source.c_str();
 }
 
 
-MyString& MyString::operator+=(const MyString& source) { 
-	append(source); 
-	
-	return *this; 
+MyString& MyString::operator+=(const MyString& source) {
+	append(source);
+
+	return *this;
 }
 
 
-MyString& MyString::operator+=(const char* source) { 
-	append(source); 
-	
-	return *this; 
+MyString& MyString::operator+=(const char* source) {
+	append(source);
+
+	return *this;
 }
 
 
-MyString& MyString::operator+=(const std::string& source) { 
-	append(source); 
+MyString& MyString::operator+=(const std::string& source) {
+	append(source);
 
-	return *this; 
+	return *this;
 }
 
 
-char& MyString::operator[](int index) { 
-	CheckRange(index, 0, len_); 
+char& MyString::operator[](int index) {
+	CheckRange(index, 0, len_);
 
 	if (static_cast<size_t>(index) == len_) {
-		throw std::out_of_range("MyString index is out of range"); 
+		throw std::out_of_range("MyString index is out of range");
 	}
 
-	return buf_[index]; 
+	return buf_[index];
 }
 
 
-const char& MyString::operator[](int index) const { 
-	CheckRange(index, 0, len_); 
+const char& MyString::operator[](int index) const {
+	CheckRange(index, 0, len_);
 
 	if (static_cast<size_t>(index) == len_) {
-		throw std::out_of_range("MyString index is out of range"); 
+		throw std::out_of_range("MyString index is out of range");
 	}
 
-	return buf_[index]; 
+	return buf_[index];
 }
 
 
@@ -600,58 +600,58 @@ int MyString::compare(const MyString& other) const {
 }
 
 
-bool MyString::operator==(const MyString& other) const { 
-	return compare(other) == 0; 
+bool MyString::operator==(const MyString& other) const {
+	return compare(other) == 0;
 }
 
 
-bool MyString::operator!=(const MyString& other) const { 
-	return compare(other) != 0; 
+bool MyString::operator!=(const MyString& other) const {
+	return compare(other) != 0;
 }
 
 
-bool MyString::operator<(const MyString& other) const { 
-	return compare(other) < 0; 
+bool MyString::operator<(const MyString& other) const {
+	return compare(other) < 0;
 }
 
 
-bool MyString::operator<=(const MyString& other) const { 
-	return compare(other) <= 0; 
+bool MyString::operator<=(const MyString& other) const {
+	return compare(other) <= 0;
 }
 
 
-bool MyString::operator>(const MyString& other) const { 
-	return compare(other) > 0; 
+bool MyString::operator>(const MyString& other) const {
+	return compare(other) > 0;
 }
 
 
-bool MyString::operator>=(const MyString& other) const { 
-	return compare(other) >= 0; 
+bool MyString::operator>=(const MyString& other) const {
+	return compare(other) >= 0;
 }
 
 
-int MyString::find(const MyString& source) const { 
-	return find(source.c_str(), 0); 
+int MyString::find(const MyString& source) const {
+	return find(source.c_str(), 0);
 }
 
 
-int MyString::find(const char* source) const { 
-	return find(source, 0); 
+int MyString::find(const char* source) const {
+	return find(source, 0);
 }
 
 
-int MyString::find(const std::string& source) const { 
-	return find(source.c_str(), 0); 
+int MyString::find(const std::string& source) const {
+	return find(source.c_str(), 0);
 }
 
 
-int MyString::find(const MyString& source, int index) const { 
-	return find(source.c_str(), index); 
+int MyString::find(const MyString& source, int index) const {
+	return find(source.c_str(), index);
 }
 
 
-int MyString::find(const std::string& source, int index) const { 
-	return find(source.c_str(), index); 
+int MyString::find(const std::string& source, int index) const {
+	return find(source.c_str(), index);
 }
 
 
