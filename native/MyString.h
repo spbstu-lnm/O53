@@ -1,5 +1,5 @@
-#ifndef _MYSTRING_H_
-#define _MYSTRING_H_
+#ifndef O53_MYSTRING_H
+#define O53_MYSTRING_H
 
 #include <cstddef>
 #include <iosfwd>
@@ -114,4 +114,4 @@ private:
 
 std::ostream& operator<<(std::ostream&, const MyString&);
 
-#endif // _MYSTRING_H_
+#endif // O53_MYSTRING_H
