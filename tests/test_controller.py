@@ -2,8 +2,8 @@ import curses
 
 from myvim.controller import EditorController
 from myvim.model import EditorModel
-from myvim.strings import ByteString
 from myvim.history import CommandHistory
+from myvim.strings import ByteString
 
 
 class DummyUI:
@@ -176,6 +176,7 @@ def test_history_records_normal_mode_commands():
     _, _, controller = setup()
     controller.handle_key(ord("l"))
     assert CommandHistory().entries[-1] == "move_horizontal"
+
 
 def test_insert_mode_keeps_tab_as_a_single_byte():
     model, view, controller = setup()
