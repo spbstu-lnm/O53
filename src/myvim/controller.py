@@ -131,6 +131,11 @@ class EditorController:
                 self.pending += chr(key); return
             self.pending = ""
 
+        # A non-matching key starts a fresh command after abandoning
+        # an incomplete multi-key prefix (g, d, di, or y).
+        if self.pending:
+            self.pending = ""
+
         if key == ord(":"):
             self.view.mode = "COMMAND"; self.view.command_buffer = ""
         elif key == ord("/"):
