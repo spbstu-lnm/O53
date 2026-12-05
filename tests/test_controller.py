@@ -102,6 +102,7 @@ def test_set_line_command_toggles_and_moves_guideline():
     controller.handle_key(10)
     assert view.guideline_column == 80
     assert view.status_message == "Guideline enabled at column 80"
+    assert (model.cursor_line, model.cursor_column) == (0, 0)
     assert view.mode == "NORMAL"
 
     view.mode, view.command_buffer = "COMMAND", "set line 100"
