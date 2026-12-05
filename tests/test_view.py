@@ -80,6 +80,7 @@ def test_cursor_position_accounts_for_tabs_in_insert_mode(monkeypatch):
     view.draw()
 
     assert (0, 0, "a       b", 0) in window.writes
+    assert model.current_line.to_bytes() == b"a\tb"
     assert window.moves[-1] == (0, 8)
 
 
@@ -97,4 +98,4 @@ def test_cursor_position_accounts_for_tabs_after_number_gutter(monkeypatch):
 
     view.draw()
 
-    assert window.moves[-1] == (0, 13)
+    assert window.moves[-1] == (0, 14)
