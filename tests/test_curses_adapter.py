@@ -5,8 +5,14 @@ from myvim.curses_adapter import CursesAdapter
 
 
 class DummyWindow:
+    def __init__(self):
+        self.highlights = []
+
     def getmaxyx(self):
         return 24, 80
+
+    def chgat(self, y, x, count, attr):
+        self.highlights.append((y, x, count, attr))
 
 
 def test_cursor_style_switches_between_blinking_block_and_line(monkeypatch):
@@ -52,3 +58,12 @@ def test_cursor_style_uses_decscrusr_fallback_for_xterm(monkeypatch):
     adapter.reset_cursor_style()
 
     assert output == [b"\x1b[5 q", b"\x1b[0 q"]
+
+
+def test_highlight_changes_cell_attributes_without_replacing_text():
+    window = DummyWindow()
+    adapter = CursesAdapter(window)
+
+    adapter.highlight(3, 79)
+
+    assert window.highlights == [(3, 79, 1, curses.A_REVERSE)]
