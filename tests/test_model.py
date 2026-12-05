@@ -4,7 +4,6 @@ from myvim.model import EditorModel
 from myvim.strings import ByteString
 
 
-
 def test_bytestring_one_byte_values():
     value = ByteString(b"abc\xff")
     assert len(value) == 4
