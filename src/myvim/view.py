@@ -86,6 +86,7 @@ class EditorView:
         self.status_message = ""
         self.command_buffer = ""
         self.search_buffer = ""
+        self.guideline_column = None
         self.plain_renderer = PlainTextRenderer()
         self.syntax_renderer = SyntaxHighlightingDecorator(self.plain_renderer)
         try:
@@ -99,6 +100,14 @@ class EditorView:
 
     def set_message(self, message):
         self.status_message = message
+
+    def toggle_guideline(self, column):
+        """Enable a guideline or disable it when the same column is selected."""
+        if self.guideline_column == column:
+            self.guideline_column = None
+            return False
+        self.guideline_column = column
+        return True
 
     def _segments(self, text):
         renderer = self.syntax_renderer if self.model.syntax_highlight else self.plain_renderer
@@ -150,6 +159,10 @@ class EditorView:
                     attr,
                 )
                 text_column = next_column
+
+            if self.guideline_column is not None:
+                guideline_x = len(prefix) + self.guideline_column - 1
+                self.ui.highlight(screen_row, guideline_x)
 
         name = self.model.filename or "untitled"
         status = (f" {self.mode}  {name}  {self.model.cursor_line+1}/"
