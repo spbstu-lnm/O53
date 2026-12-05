@@ -44,6 +44,32 @@ class SyntaxHighlightingDecorator:
 
 
 class EditorView:
+    TAB_WIDTH = 8
+
+    @classmethod
+    def _expand_tabs(cls, text, column=0):
+        """Expand tabs to spaces using fixed-width tab stops."""
+        expanded = []
+        for character in text:
+            if character == "\t":
+                width = cls.TAB_WIDTH - column % cls.TAB_WIDTH
+                expanded.append(" " * width)
+                column += width
+            else:
+                expanded.append(character)
+                column += 1
+        return "".join(expanded), column
+
+    @classmethod
+    def _display_column(cls, text, column=0):
+        """Return the terminal column after displaying text."""
+        for character in text:
+            if character == "\t":
+                column += cls.TAB_WIDTH - column % cls.TAB_WIDTH
+            else:
+                column += 1
+        return column
+
     def __init__(self, window, model):
         self.ui = CursesAdapter(window)
         self.model = model
@@ -91,10 +117,16 @@ class EditorView:
             text = self.model.lines[index].to_bytes().decode("latin-1")
             prefix = f"{index+1:>5} " if self.model.numbered else ""
             self.ui.write(screen_row, 0, prefix, curses.A_DIM)
-            column = len(prefix)
+            text_column = 0
             for part, attr in self._segments(text):
-                self.ui.write(screen_row, column, part, attr)
-                column += len(part)
+                expanded, next_column = self._expand_tabs(part, text_column)
+                self.ui.write(
+                    screen_row,
+                    len(prefix) + text_column,
+                    expanded,
+                    attr,
+                )
+                text_column = next_column
 
         name = self.model.filename or "untitled"
         status = (f" {self.mode}  {name}  {self.model.cursor_line+1}/"
@@ -129,7 +161,10 @@ class EditorView:
         else:
             offset = 5 if self.model.numbered else 0
             screen_row = self.model.cursor_line - self.top_line
-            screen_column = self.model.cursor_column + offset
+            line_text = self.model.current_line.to_bytes().decode("latin-1")
+            screen_column = offset + self._display_column(
+                line_text[:self.model.cursor_column]
+            )
             self.ui.move_cursor(screen_row, screen_column)
 
         cursor_visible = self.mode != "HELP"
