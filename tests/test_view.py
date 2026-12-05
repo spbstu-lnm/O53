@@ -99,3 +99,27 @@ def test_cursor_position_accounts_for_tabs_after_number_gutter(monkeypatch):
     view.draw()
 
     assert window.moves[-1] == (0, 14)
+
+
+
+def test_help_mode_uses_a_separate_screen(monkeypatch):
+    window = DummyWindow()
+    model = EditorModel()
+    model.insert_bytes(b"file contents")
+
+    view = EditorView(window, model)
+    view.mode = "HELP"
+    cursor_visibility = []
+    monkeypatch.setattr(
+        view.ui,
+        "show_cursor",
+        lambda visible: cursor_visibility.append(visible),
+    )
+
+    view.draw()
+
+    rendered_lines = [text for _, _, text, _ in window.writes]
+    assert rendered_lines == list(EditorView.HELP_TEXT)
+    assert not any("file contents" in line for line in rendered_lines)
+    assert cursor_visibility == [False]
+    assert window.moves == []
