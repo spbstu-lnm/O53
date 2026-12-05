@@ -107,4 +107,4 @@ Documents are read and written in binary mode. Each byte is mapped one-to-one
 to a Python character with Latin-1 only for terminal presentation, so no
 multibyte decoding changes the underlying document. The OOP51 MyString
 implementation is C-string based and therefore cannot represent embedded NUL
-bytes; this limitation is reported by the native adapter.
+bytes; the editor adapter rejects these bytes consistently with both storage backends.
