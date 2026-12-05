@@ -6,6 +6,43 @@ import re
 from .curses_adapter import CursesAdapter
 
 
+class PlainTextRenderer:
+    """Base text renderer."""
+
+    def render(self, text):
+        return [(text, 0)]
+
+
+class SyntaxHighlightingDecorator:
+    """Decorator that adds lightweight syntax coloring to a text renderer."""
+
+    TOKEN = re.compile(
+        r"(#.*$|\\b(?:def|class|return|if|else|elif|for|while|import|from|"
+        r"True|False|None)\\b|\\b\\d+\\b|'[^']*'|\\"[^\\"]*\\")"
+    )
+
+    def __init__(self, wrapped):
+        self.wrapped = wrapped
+
+    def render(self, text):
+        parts = []
+        position = 0
+        for match in self.TOKEN.finditer(text):
+            if match.start() > position:
+                parts.extend(self.wrapped.render(text[position:match.start()]))
+            token = match.group()
+            color = 2 if token.startswith("#") else 3 if token[0].isdigit() else 1
+            try:
+                attribute = curses.color_pair(color)
+            except curses.error:
+                attribute = 0
+            parts.append((token, attribute))
+            position = match.end()
+        if position < len(text):
+            parts.extend(self.wrapped.render(text[position:]))
+        return parts
+
+
 class EditorView:
     def __init__(self, window, model):
         self.ui = CursesAdapter(window)
@@ -15,6 +52,8 @@ class EditorView:
         self.status_message = ""
         self.command_buffer = ""
         self.search_buffer = ""
+        self.plain_renderer = PlainTextRenderer()
+        self.syntax_renderer = SyntaxHighlightingDecorator(self.plain_renderer)
         try:
             curses.start_color()
             curses.use_default_colors()
@@ -27,17 +66,8 @@ class EditorView:
     def set_message(self, message): self.status_message = message
 
     def _segments(self, text):
-        if not self.model.syntax_highlight: return [(text, 0)]
-        pattern = re.compile(r"(#.*$|\b(?:def|class|return|if|else|elif|for|while|import|from|True|False|None)\b|\b\d+\b|'[^']*'|\"[^\"]*\")")
-        parts, pos = [], 0
-        for match in pattern.finditer(text):
-            if match.start() > pos: parts.append((text[pos:match.start()], 0))
-            token = match.group()
-            color = 2 if token.startswith("#") else 1 if token[0].isalpha() else 3
-            parts.append((token, curses.color_pair(color)))
-            pos = match.end()
-        if pos < len(text): parts.append((text[pos:], 0))
-        return parts
+        renderer = self.syntax_renderer if self.model.syntax_highlight else self.plain_renderer
+        return renderer.render(text)
 
     def draw(self):
         self.ui.refresh_size()
@@ -47,7 +77,8 @@ class EditorView:
             self.ui.write(0, 0, "Terminal too small")
             self.ui.refresh()
             return
-        visible = height-1
+        command_mode = self.mode in ("COMMAND", "SEARCH_FORWARD", "SEARCH_BACKWARD")
+        visible = height - (2 if command_mode else 1)
         if self.model.cursor_line < self.top_line: self.top_line = self.model.cursor_line
         if self.model.cursor_line >= self.top_line+visible: self.top_line = self.model.cursor_line-visible+1
         for screen_row in range(visible):
@@ -65,13 +96,15 @@ class EditorView:
         status = (f" {self.mode}  {name}  {self.model.cursor_line+1}/"
                   f"{self.model.line_count}  col {self.model.cursor_column+1} "
                   f"{'[+]' if self.model.modified else ''}")
-        self.ui.write(height-1, 0, status.ljust(width)[:width], curses.A_REVERSE)
-        if self.status_message: self.ui.write(height-1, 0, self.status_message[:width], curses.A_REVERSE)
+        if self.status_message:
+            status += f" | {self.status_message}"
+        status_row = height - 2 if command_mode else height - 1
+        self.ui.write(status_row, 0, status.ljust(width)[:width], curses.A_REVERSE)
 
-        if self.mode in ("COMMAND", "SEARCH_FORWARD", "SEARCH_BACKWARD"):
+        if command_mode:
             prompt = ":" if self.mode == "COMMAND" else "/" if self.mode == "SEARCH_FORWARD" else "?"
             value = self.command_buffer if self.mode == "COMMAND" else self.search_buffer
-            self.ui.write(height-1, 0, (prompt+value)[:width], curses.A_REVERSE)
+            self.ui.write(height-1, 0, (prompt+value).ljust(width)[:width], curses.A_REVERSE)
             self.ui.move_cursor(height-1, min(len(prompt+value), width-1))
         elif self.mode == "HELP":
             help_text = [
