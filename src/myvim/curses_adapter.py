@@ -1,6 +1,8 @@
 """Adapter isolating curses calls from the MVC components."""
 
 import curses
+import os
+import sys
 
 
 class CursesAdapter:
@@ -10,17 +12,32 @@ class CursesAdapter:
         ("line", True): 5,  # Blinking vertical bar.
         ("line", False): 6,  # Steady vertical bar.
     }
+    DEC_SCUSR_TERMINALS = (
+        "xterm", "rxvt", "alacritty", "kitty", "foot", "wezterm",
+        "konsole", "vte", "iterm", "putty", "st-", "eterm", "mlterm",
+    )
 
     def __init__(self, window):
         self.window = window
         self.refresh_size()
         self._cursor_style_code = None
         try:
+            self._terminal_fd = sys.stdout.fileno()
+        except (AttributeError, OSError, ValueError):
+            self._terminal_fd = None
+
+        try:
             self._cursor_style_capability = curses.tigetstr("Ss")
             self._cursor_reset_capability = curses.tigetstr("Se")
         except curses.error:
             self._cursor_style_capability = None
             self._cursor_reset_capability = None
+
+        term = os.environ.get("TERM", "").lower()
+        self._supports_decscusr = (
+            self._cursor_style_capability is not None
+            or any(term.startswith(prefix) for prefix in self.DEC_SCUSR_TERMINALS)
+        )
 
     def refresh_size(self):
         self.height, self.width = self.window.getmaxyx()
@@ -39,32 +56,52 @@ class CursesAdapter:
         if self.height and self.width:
             self.window.move(min(max(y, 0), self.height-1), min(max(x, 0), self.width-1))
 
-    def set_cursor_style(self, shape, blink=True):
-        """Set a blinking block or vertical-bar cursor when terminfo supports it."""
-        style_code = self.CURSOR_STYLES.get((shape, blink))
-        if style_code is None or style_code == self._cursor_style_code:
-            return
-        if self._cursor_style_capability is None:
-            return
+    def _emit_terminal(self, sequence):
+        """Write a control sequence immediately, outside curses' buffered output."""
+        if self._terminal_fd is None or not sequence:
+            return False
         try:
-            sequence = curses.tparm(self._cursor_style_capability, style_code)
-            if sequence:
-                curses.putp(sequence)
-                self._cursor_style_code = style_code
-        except (curses.error, TypeError):
-            pass
+            sys.stdout.flush()
+            remaining = memoryview(sequence)
+            while remaining:
+                written = os.write(self._terminal_fd, remaining)
+                if written <= 0:
+                    return False
+                remaining = remaining[written:]
+            return True
+        except (OSError, ValueError):
+            return False
+
+    def _style_sequence(self, style_code):
+        if self._cursor_style_capability is not None:
+            try:
+                return curses.tparm(self._cursor_style_capability, style_code)
+            except curses.error:
+                return None
+        if self._supports_decscusr:
+            return f"\x1b[{style_code} q".encode("ascii")
+        return None
+
+    def set_cursor_style(self, shape, blink=True):
+        """Set a blinking block or vertical-bar cursor immediately."""
+        style_code = self.CURSOR_STYLES.get((shape, blink))
+        if (
+            style_code is None
+            or style_code == self._cursor_style_code
+            or not self._supports_decscusr
+        ):
+            return
+        sequence = self._style_sequence(style_code)
+        if self._emit_terminal(sequence):
+            self._cursor_style_code = style_code
 
     def reset_cursor_style(self):
-        """Restore the terminal's default steady block cursor."""
-        try:
-            if self._cursor_reset_capability is not None:
-                curses.putp(self._cursor_reset_capability)
-                self._cursor_style_code = 2
-            elif self._cursor_style_capability is not None:
-                curses.putp(curses.tparm(self._cursor_style_capability, 2))
-                self._cursor_style_code = 2
-        except (curses.error, TypeError):
-            pass
+        """Restore the terminal's default cursor style after curses has ended."""
+        if self._cursor_style_code is None:
+            return
+        sequence = self._cursor_reset_capability or b"\x1b[0 q"
+        self._emit_terminal(sequence)
+        self._cursor_style_code = None
 
     def show_cursor(self, visible):
         try: curses.curs_set(1 if visible else 0)
