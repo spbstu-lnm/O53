@@ -8,7 +8,7 @@ class EditorModel:
     def __init__(self, filename=None):
         self.filename = filename
         self.lines = [ByteString()]
-        self.cursor_line = self.cursor_column = 0
+        self.cursor_line = self.cursor_column = self.preferred_column = 0
         self.modified = False
         self.numbered = False
         self.syntax_highlight = False
@@ -45,6 +45,7 @@ class EditorModel:
         self.lines = [ByteString(row) for row in rows] or [ByteString()]
         self.cursor_line = min(self.cursor_line, len(self.lines)-1)
         self.cursor_column = min(self.cursor_column, len(self.current_line))
+        self.preferred_column = self.cursor_column
         self._update_modified()
 
     def open(self, filename):
@@ -54,7 +55,7 @@ class EditorModel:
         if self.trailing_newline: rows.pop()
         self.lines = [ByteString(row[:-1] if row.endswith(b"\r") else row) for row in rows] or [ByteString()]
         self.filename = str(filename)
-        self.cursor_line = self.cursor_column = 0
+        self.cursor_line = self.cursor_column = self.preferred_column = 0
         self.saved_state = self._state()
         self.modified = False
         self.undo_stack.clear()
@@ -78,13 +79,24 @@ class EditorModel:
         old_line = self.cursor_line
         self.cursor_line = min(max(line, 0), len(self.lines)-1)
         self.cursor_column = min(max(column, 0), len(self.current_line))
+        self.preferred_column = self.cursor_column
         if self.cursor_line != old_line:
             self._capture_line_checkpoint()
 
     def move_horizontal(self, offset): self.move(self.cursor_line, self.cursor_column+offset)
-    def move_vertical(self, offset): self.move(self.cursor_line+offset, self.cursor_column)
-    def line_start(self): self.cursor_column = 0
-    def line_end(self): self.cursor_column = max(0, len(self.current_line)-1)
+    def move_vertical(self, offset):
+        old_line = self.cursor_line
+        self.cursor_line = min(max(self.cursor_line + offset, 0), len(self.lines) - 1)
+        self.cursor_column = min(self.preferred_column, len(self.current_line))
+        if self.cursor_line != old_line:
+            self._capture_line_checkpoint()
+
+    def line_start(self):
+        self.cursor_column = self.preferred_column = 0
+
+    def line_end(self):
+        self.cursor_column = max(0, len(self.current_line) - 1)
+        self.preferred_column = self.cursor_column
 
     def word_end(self):
         data = self.current_line.to_bytes()
@@ -150,6 +162,7 @@ class EditorModel:
         self._remember()
         self.current_line.insert(self.cursor_column, value)
         self.cursor_column += len(value)
+        self.preferred_column = self.cursor_column
         self._update_modified()
 
     def insert_newline(self):
@@ -158,7 +171,7 @@ class EditorModel:
         self.lines[self.cursor_line] = ByteString(row[:self.cursor_column])
         self.lines.insert(self.cursor_line+1, ByteString(row[self.cursor_column:]))
         self.cursor_line += 1
-        self.cursor_column = 0
+        self.cursor_column = self.preferred_column = 0
         self.trailing_newline = False
         self._update_modified()
         self._capture_line_checkpoint()
@@ -167,7 +180,7 @@ class EditorModel:
         self._remember()
         self.lines.insert(self.cursor_line+1, ByteString())
         self.cursor_line += 1
-        self.cursor_column = 0
+        self.cursor_column = self.preferred_column = 0
         self.trailing_newline = False
         self._update_modified()
         self._capture_line_checkpoint()
@@ -177,6 +190,7 @@ class EditorModel:
             self._remember()
             self.current_line.erase(self.cursor_column-1, 1)
             self.cursor_column -= 1
+            self.preferred_column = self.cursor_column
         elif self.cursor_line:
             self._remember()
             previous = len(self.lines[self.cursor_line-1])
@@ -184,9 +198,11 @@ class EditorModel:
             del self.lines[self.cursor_line]
             self.cursor_line -= 1
             self.cursor_column = previous
+            self.preferred_column = previous
+            self._checkpoint_line = self.cursor_line
+            self._checkpoint_data = self.lines[self.cursor_line].to_bytes()[:previous]
         else: return
         self._update_modified()
-        self._capture_line_checkpoint()
 
     def delete_char(self):
         if self.cursor_column < len(self.current_line):
@@ -203,6 +219,7 @@ class EditorModel:
             self._remember()
             self.current_line.erase(first, last-first)
             self.cursor_column = first
+            self.preferred_column = first
             self._update_modified()
 
     def delete_line(self):
@@ -212,6 +229,7 @@ class EditorModel:
             del self.lines[self.cursor_line]
             self.cursor_line = min(self.cursor_line, len(self.lines)-1)
         self.cursor_column = min(self.cursor_column, len(self.current_line))
+        self.preferred_column = self.cursor_column
         self._update_modified()
         self._capture_line_checkpoint()
 
@@ -226,14 +244,14 @@ class EditorModel:
         if self.yank.endswith(b"\n"):
             self.lines.insert(self.cursor_line+1, ByteString(self.yank[:-1]))
             self.cursor_line += 1
-            self.cursor_column = 0
+            self.cursor_column = self.preferred_column = 0
+            self._capture_line_checkpoint()
         else:
             index = min(self.cursor_column+1, len(self.current_line))
             self.current_line.insert(index, self.yank)
             self.cursor_column = index + len(self.yank)-1
+            self.preferred_column = self.cursor_column
         self._update_modified()
-        if self.yank.endswith(b"\\n"):
-            self._capture_line_checkpoint()
 
     def replace_char(self, value):
         if self.cursor_column < len(self.current_line):
@@ -244,7 +262,7 @@ class EditorModel:
     def clear_line(self):
         self._remember()
         self.current_line.clear()
-        self.cursor_column = 0
+        self.cursor_column = self.preferred_column = 0
         self._update_modified()
 
     def search(self, needle, forward=True, include_cursor=True):
@@ -278,6 +296,7 @@ class EditorModel:
         self._remember()
         self.lines[self.cursor_line] = ByteString(self._checkpoint_data)
         self.cursor_column = min(self.cursor_column, len(self.current_line))
+        self.preferred_column = self.cursor_column
         self._update_modified()
         self._capture_line_checkpoint()
 
