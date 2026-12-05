@@ -36,6 +36,9 @@ or:
 
     myvim [filename]
 
+When no filename is provided, the editor opens a new buffer named
+`untitled`; the default save target has no file extension.
+
 ## Normal mode
 
 Navigation: arrow keys or h, j, k, l; ^ or 0 to move to the beginning of a
