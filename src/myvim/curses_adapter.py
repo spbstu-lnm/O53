@@ -42,8 +42,10 @@ class CursesAdapter:
     def refresh_size(self):
         self.height, self.width = self.window.getmaxyx()
 
-    def read_key(self): return self.window.getch()
-    def clear(self): self.window.erase()
+    def read_key(self):
+        return self.window.getch()
+    def clear(self):
+        self.window.erase()
 
     def write(self, y, x, text, attr=0):
         if not 0 <= y < self.height or x >= self.width: return
@@ -54,7 +56,9 @@ class CursesAdapter:
 
     def move_cursor(self, y, x):
         if self.height and self.width:
-            self.window.move(min(max(y, 0), self.height-1), min(max(x, 0), self.width-1))
+            row = min(max(y, 0), self.height - 1)
+            column = min(max(x, 0), self.width - 1)
+            self.window.move(row, column)
 
     def _emit_terminal(self, sequence):
         """Write a control sequence immediately, outside curses' buffered output."""
@@ -104,7 +108,10 @@ class CursesAdapter:
         self._cursor_style_code = None
 
     def show_cursor(self, visible):
-        try: curses.curs_set(1 if visible else 0)
-        except curses.error: pass
+        try:
+            curses.curs_set(1 if visible else 0)
+        except curses.error:
+            pass
 
-    def refresh(self): self.window.refresh()
+    def refresh(self):
+        self.window.refresh()
