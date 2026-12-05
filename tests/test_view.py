@@ -1,3 +1,5 @@
+import curses
+
 from myvim.model import EditorModel
 from myvim.view import (
     EditorView,
@@ -22,6 +24,7 @@ class DummyWindow:
     def __init__(self):
         self.writes = []
         self.moves = []
+        self.highlights = []
 
     def getmaxyx(self):
         return 24, 80
@@ -31,6 +34,9 @@ class DummyWindow:
 
     def addstr(self, y, x, text, attr=0):
         self.writes.append((y, x, text, attr))
+
+    def chgat(self, y, x, count, attr):
+        self.highlights.append((y, x, count, attr))
 
     def move(self, y, x):
         self.moves.append((y, x))
@@ -123,3 +129,33 @@ def test_help_mode_uses_a_separate_screen(monkeypatch):
     assert not any("file contents" in line for line in rendered_lines)
     assert cursor_visibility == [False]
     assert window.moves == []
+
+
+def test_guideline_is_drawn_at_one_based_text_column(monkeypatch):
+    window = DummyWindow()
+    model = EditorModel()
+    model.insert_bytes(b"line contents")
+
+    view = EditorView(window, model)
+    view.toggle_guideline(80)
+    monkeypatch.setattr(view.ui, "show_cursor", lambda visible: None)
+    monkeypatch.setattr(view.ui, "set_cursor_style", lambda shape, blink=True: None)
+
+    view.draw()
+
+    assert window.highlights == [(0, 79, 1, curses.A_REVERSE)]
+
+
+def test_guideline_accounts_for_line_number_gutter(monkeypatch):
+    window = DummyWindow()
+    model = EditorModel()
+    model.numbered = True
+
+    view = EditorView(window, model)
+    view.toggle_guideline(4)
+    monkeypatch.setattr(view.ui, "show_cursor", lambda visible: None)
+    monkeypatch.setattr(view.ui, "set_cursor_style", lambda shape, blink=True: None)
+
+    view.draw()
+
+    assert window.highlights == [(0, 9, 1, curses.A_REVERSE)]
