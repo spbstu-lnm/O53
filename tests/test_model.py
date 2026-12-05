@@ -62,3 +62,26 @@ def test_undo_and_revert(tmp_path):
     model.revert()
     assert model.current_line.to_bytes() == b"before"
     assert not model.modified
+
+
+def test_large_file_over_512_kib_is_preserved(tmp_path):
+    source = tmp_path / "large.txt"
+    target = tmp_path / "large-copy.txt"
+    payload = (b"0123456789abcdef" * 4096) + b"\\n" + (b"line\\n" * 12000)
+    assert len(payload) > 512 * 1024
+    source.write_bytes(payload)
+    model = EditorModel(str(source))
+    model.save(str(target))
+    assert target.stat().st_size == len(payload)
+    assert target.read_bytes() == payload
+
+
+def test_undo_line_restores_checkpoint_without_undoing_other_lines():
+    model = EditorModel()
+    model.lines = [ByteString(b"first"), ByteString(b"second")]
+    model.move(1, 0)
+    model.insert_bytes(b" changed")
+    model.undo_line()
+    assert model.lines[0].to_bytes() == b"first"
+    assert model.lines[1].to_bytes() == b"second"
+    assert not model.modified
