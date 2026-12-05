@@ -49,8 +49,10 @@ class EditorView {
   - model: EditorModel
   - ui: CursesAdapter
   - renderer: PlainTextRenderer
+  - guideline_column: int | None
   + draw()
   + set_message(message)
+  + toggle_guideline(column)
   + restore_terminal_cursor()
 }
 
@@ -59,6 +61,7 @@ class CursesAdapter <<Adapter>> {
   + read_key()
   + write(y, x, text)
   + move_cursor(y, x)
+  + highlight(y, x, attr)
   + show_cursor(visible)
   + set_cursor_style(shape, blink)
   + reset_cursor_style()
@@ -73,7 +76,7 @@ class SaveCommand
 class OpenCommand
 class NumberCommand
 class ToggleNumberCommand
-class SetPositionCommand
+class SetLineGuideCommand
 class SyntaxCommand
 class HelpCommand
 class QuitCommand
@@ -113,7 +116,7 @@ Command <|.. SaveCommand
 Command <|.. OpenCommand
 Command <|.. NumberCommand
 Command <|.. ToggleNumberCommand
-Command <|.. SetPositionCommand
+Command <|.. SetLineGuideCommand
 Command <|.. SyntaxCommand
 Command <|.. HelpCommand
 Command <|.. QuitCommand
