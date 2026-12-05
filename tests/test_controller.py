@@ -16,10 +16,18 @@ class DummyView:
         self.command_buffer = ""
         self.search_buffer = ""
         self.status_message = ""
+        self.guideline_column = None
         self.ui = DummyUI()
 
     def set_message(self, value):
         self.status_message = value
+
+    def toggle_guideline(self, column):
+        if self.guideline_column == column:
+            self.guideline_column = None
+            return False
+        self.guideline_column = column
+        return True
 
 
 def setup():
@@ -87,34 +95,37 @@ def test_set_num_and_force_quit():
     assert view.mode == "QUIT"
 
 
-def test_set_command_moves_to_one_based_line_and_column():
+def test_set_line_command_toggles_and_moves_guideline():
     model, view, controller = setup()
-    model.lines = [ByteString(b"first"), ByteString(b"second")]
 
-    view.mode, view.command_buffer = "COMMAND", "set 2 4"
+    view.mode, view.command_buffer = "COMMAND", "set line 80"
     controller.handle_key(10)
-
-    assert (model.cursor_line, model.cursor_column) == (1, 3)
-    assert view.status_message == "Cursor moved to line 2, column 4"
+    assert view.guideline_column == 80
+    assert view.status_message == "Guideline enabled at column 80"
     assert view.mode == "NORMAL"
 
-
-def test_set_command_clamps_position_to_document_bounds():
-    model, view, controller = setup()
-    model.lines = [ByteString(b"one"), ByteString(b"last")]
-
-    view.mode, view.command_buffer = "COMMAND", "set 99 99"
+    view.mode, view.command_buffer = "COMMAND", "set line 100"
     controller.handle_key(10)
+    assert view.guideline_column == 100
+    assert view.status_message == "Guideline enabled at column 100"
 
-    assert (model.cursor_line, model.cursor_column) == (1, 4)
-    assert view.status_message == "Cursor moved to line 2, column 5"
+    view.mode, view.command_buffer = "COMMAND", "set line 100"
+    controller.handle_key(10)
+    assert view.guideline_column is None
+    assert view.status_message == "Guideline disabled"
 
 
-def test_set_command_rejects_invalid_coordinates():
-    model, view, controller = setup()
-    model.lines = [ByteString(b"first"), ByteString(b"second")]
+def test_set_line_command_rejects_invalid_arguments():
+    _, view, controller = setup()
 
-    for command in ("set", "set 2", "set 0 1", "set 1 0", "set two 3"):
+    for command in (
+        "set",
+        "set line",
+        "set foo 80",
+        "set line 0",
+        "set line eighty",
+        "set line 80 extra",
+    ):
         view.mode, view.command_buffer = "COMMAND", command
         controller.handle_key(10)
         assert view.mode == "NORMAL"
