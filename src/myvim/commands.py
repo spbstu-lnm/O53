@@ -9,7 +9,6 @@ class Command(ABC):
         raise NotImplementedError
 
 
-
 class ModelActionCommand(Command):
     """Wrap a model operation in the Command interface."""
 
@@ -23,6 +22,7 @@ class ModelActionCommand(Command):
     def __str__(self):
         return self.method_name
 
+
 class SaveCommand(Command):
     def execute(self, controller, argument=""):
         controller.model.save(argument or None)
@@ -31,7 +31,8 @@ class SaveCommand(Command):
 
 class OpenCommand(Command):
     def execute(self, controller, argument=""):
-        if not argument: raise ValueError("Usage: :o filename")
+        if not argument:
+            raise ValueError("Usage: :o filename")
         controller.model.open(argument)
         controller.view.set_message(f'"{argument}" opened')
 
@@ -40,7 +41,7 @@ class NumberCommand(Command):
     def execute(self, controller, argument=""):
         if not argument.isdigit() or int(argument) < 1:
             raise ValueError("Usage: :number")
-        controller.model.move(int(argument)-1, 0)
+        controller.model.move(int(argument) - 1, 0)
 
 
 class ToggleNumberCommand(Command):
