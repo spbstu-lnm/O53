@@ -60,7 +60,8 @@ last operation; U restores the current line to its checkpoint.
 - S: clear the current line and insert.
 
 Use the arrow keys to move the cursor and PageUp/PageDown to navigate by a
-screenful without leaving insert mode. The cursor is a blinking block in
+screenful without leaving insert mode. Tab characters are stored as tabs and
+displayed using 8-column tab stops. The cursor is a blinking block in
 normal mode and a blinking vertical bar in insert mode when supported by the
 terminal.
 
