@@ -17,8 +17,8 @@ class SyntaxHighlightingDecorator:
     """Decorator that adds lightweight syntax coloring to a text renderer."""
 
     TOKEN = re.compile(
-        r"(#.*$|\\b(?:def|class|return|if|else|elif|for|while|import|from|"
-        r"True|False|None)\\b|\\b\\d+\\b|'[^']*'|\\"[^\\"]*\\")"
+        r"(#.*$|\b(?:def|class|return|if|else|elif|for|while|import|from|"
+        r"True|False|None)\b|\b\\d+\b|'[^']*'|\\"[^\\"]*\\")"
     )
 
     def __init__(self, wrapped):
