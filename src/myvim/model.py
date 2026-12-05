@@ -1,14 +1,21 @@
 """Document model for MyVim."""
 
 from pathlib import Path
+
 from .strings import ByteString, StringOperations
+
+
+def _is_word_byte(value):
+    return chr(value).isalnum() or value == ord("_")
 
 
 class EditorModel:
     def __init__(self, filename=None):
         self.filename = str(filename) if filename is not None else "untitled"
         self.lines = [ByteString()]
-        self.cursor_line = self.cursor_column = self.preferred_column = 0
+        self.cursor_line = 0
+        self.cursor_column = 0
+        self.preferred_column = 0
         self.modified = False
         self.numbered = False
         self.syntax_highlight = False
@@ -20,18 +27,23 @@ class EditorModel:
         self.saved_state = self._state()
         self._checkpoint_line = 0
         self._checkpoint_data = b""
+
         if filename is not None:
             self.open(filename)
         else:
             self._capture_line_checkpoint()
 
     @property
-    def current_line(self): return self.lines[self.cursor_line]
+    def current_line(self):
+        return self.lines[self.cursor_line]
+
     @property
-    def line_count(self): return len(self.lines)
+    def line_count(self):
+        return len(self.lines)
 
     def _state(self):
-        return tuple(line.to_bytes() for line in self.lines), self.trailing_newline, self.line_ending
+        rows = tuple(line.to_bytes() for line in self.lines)
+        return rows, self.trailing_newline, self.line_ending
 
     def _remember(self):
         self.undo_stack.append(self._state())
@@ -44,7 +56,7 @@ class EditorModel:
     def _restore(self, state):
         rows, self.trailing_newline, self.line_ending = state
         self.lines = [ByteString(row) for row in rows] or [ByteString()]
-        self.cursor_line = min(self.cursor_line, len(self.lines)-1)
+        self.cursor_line = min(self.cursor_line, len(self.lines) - 1)
         self.cursor_column = min(self.cursor_column, len(self.current_line))
         self.preferred_column = self.cursor_column
         self._update_modified()
@@ -53,11 +65,19 @@ class EditorModel:
         raw = Path(filename).read_bytes()
         self.line_ending = b"\r\n" if b"\r\n" in raw else b"\n"
         self.trailing_newline = raw.endswith(b"\n")
+
         rows = raw.split(b"\n")
-        if self.trailing_newline: rows.pop()
-        self.lines = [ByteString(row[:-1] if row.endswith(b"\r") else row) for row in rows] or [ByteString()]
+        if self.trailing_newline:
+            rows.pop()
+
+        self.lines = [
+            ByteString(row[:-1] if row.endswith(b"\r") else row)
+            for row in rows
+        ] or [ByteString()]
         self.filename = str(filename)
-        self.cursor_line = self.cursor_column = self.preferred_column = 0
+        self.cursor_line = 0
+        self.cursor_column = 0
+        self.preferred_column = 0
         self.saved_state = self._state()
         self.modified = False
         self.undo_stack.clear()
@@ -66,8 +86,10 @@ class EditorModel:
 
     def save(self, filename=None):
         target = filename or self.filename or "untitled"
-        data = self.line_ending.join(row.to_bytes() for row in self.lines)
-        if self.trailing_newline: data += self.line_ending
+        data = self.line_ending.join(line.to_bytes() for line in self.lines)
+        if self.trailing_newline:
+            data += self.line_ending
+
         Path(target).write_bytes(data)
         self.filename = str(target)
         self.saved_state = self._state()
@@ -79,22 +101,30 @@ class EditorModel:
 
     def move(self, line, column):
         old_line = self.cursor_line
-        self.cursor_line = min(max(line, 0), len(self.lines)-1)
+        self.cursor_line = min(max(line, 0), len(self.lines) - 1)
         self.cursor_column = min(max(column, 0), len(self.current_line))
         self.preferred_column = self.cursor_column
+
         if self.cursor_line != old_line:
             self._capture_line_checkpoint()
 
-    def move_horizontal(self, offset): self.move(self.cursor_line, self.cursor_column+offset)
+    def move_horizontal(self, offset):
+        self.move(self.cursor_line, self.cursor_column + offset)
+
     def move_vertical(self, offset):
         old_line = self.cursor_line
-        self.cursor_line = min(max(self.cursor_line + offset, 0), len(self.lines) - 1)
+        self.cursor_line = min(
+            max(self.cursor_line + offset, 0),
+            len(self.lines) - 1,
+        )
         self.cursor_column = min(self.preferred_column, len(self.current_line))
+
         if self.cursor_line != old_line:
             self._capture_line_checkpoint()
 
     def line_start(self):
-        self.cursor_column = self.preferred_column = 0
+        self.cursor_column = 0
+        self.preferred_column = 0
 
     def line_end(self):
         self.cursor_column = max(0, len(self.current_line) - 1)
@@ -103,64 +133,76 @@ class EditorModel:
     def word_end(self):
         data = self.current_line.to_bytes()
         if not data:
-            self.cursor_column = self.preferred_column = 0
+            self.cursor_column = 0
+            self.preferred_column = 0
             return
 
-        is_word = lambda byte: chr(byte).isalnum() or byte == ord("_")
         index = min(self.cursor_column, len(data) - 1)
-
-        if is_word(data[index]):
+        if _is_word_byte(data[index]):
             end = index + 1
-            while end < len(data) and is_word(data[end]):
+            while end < len(data) and _is_word_byte(data[end]):
                 end += 1
+
             if index != end - 1:
-                self.cursor_column = self.preferred_column = end - 1
+                self.cursor_column = end - 1
+                self.preferred_column = self.cursor_column
                 return
             index = end
 
-        while index < len(data) and not is_word(data[index]):
+        while index < len(data) and not _is_word_byte(data[index]):
             index += 1
+
         if index == len(data):
-            self.cursor_column = self.preferred_column = len(data) - 1
+            self.cursor_column = len(data) - 1
+            self.preferred_column = self.cursor_column
             return
 
         end = index
-        while end < len(data) and is_word(data[end]):
+        while end < len(data) and _is_word_byte(data[end]):
             end += 1
-        self.cursor_column = self.preferred_column = end - 1
+
+        self.cursor_column = end - 1
+        self.preferred_column = self.cursor_column
 
     def word_start(self):
         data = self.current_line.to_bytes()
         if not data:
             self.cursor_column = 0
+            self.preferred_column = 0
             return
 
-        is_word = lambda byte: chr(byte).isalnum() or byte == ord("_")
         index = min(self.cursor_column, len(data) - 1)
-
-        if is_word(data[index]):
+        if _is_word_byte(data[index]):
             start = index
-            while start > 0 and is_word(data[start - 1]):
+            while start > 0 and _is_word_byte(data[start - 1]):
                 start -= 1
+
             if start != index:
-                self.cursor_column = self.preferred_column = start
+                self.cursor_column = start
+                self.preferred_column = start
                 return
             index = start - 1
         else:
             index -= 1
 
-        while index >= 0 and not is_word(data[index]):
+        while index >= 0 and not _is_word_byte(data[index]):
             index -= 1
+
         if index < 0:
-            self.cursor_column = self.preferred_column = 0
+            self.cursor_column = 0
+            self.preferred_column = 0
             return
 
-        while index > 0 and is_word(data[index - 1]):
+        while index > 0 and _is_word_byte(data[index - 1]):
             index -= 1
-        self.cursor_column = self.preferred_column = index
+
+        self.cursor_column = index
+        self.preferred_column = index
 
     def insert_bytes(self, value):
-        if not value: return
+        if not value:
+            return
+
         self._remember()
         self.current_line.insert(self.cursor_column, value)
         self.cursor_column += len(value)
@@ -171,103 +213,149 @@ class EditorModel:
         self._remember()
         row = self.current_line.to_bytes()
         self.lines[self.cursor_line] = ByteString(row[:self.cursor_column])
-        self.lines.insert(self.cursor_line+1, ByteString(row[self.cursor_column:]))
+        self.lines.insert(
+            self.cursor_line + 1,
+            ByteString(row[self.cursor_column:]),
+        )
         self.cursor_line += 1
-        self.cursor_column = self.preferred_column = 0
+        self.cursor_column = 0
+        self.preferred_column = 0
         self._update_modified()
         self._capture_line_checkpoint()
 
     def open_line_below(self):
         self._remember()
-        self.lines.insert(self.cursor_line+1, ByteString())
+        self.lines.insert(self.cursor_line + 1, ByteString())
         self.cursor_line += 1
-        self.cursor_column = self.preferred_column = 0
+        self.cursor_column = 0
+        self.preferred_column = 0
         self._update_modified()
         self._capture_line_checkpoint()
 
     def backspace(self):
         if self.cursor_column:
             self._remember()
-            self.current_line.erase(self.cursor_column-1, 1)
+            self.current_line.erase(self.cursor_column - 1, 1)
             self.cursor_column -= 1
             self.preferred_column = self.cursor_column
         elif self.cursor_line:
             self._remember()
-            previous = len(self.lines[self.cursor_line-1])
-            self.lines[self.cursor_line-1].insert(previous, self.current_line.to_bytes())
+            previous_length = len(self.lines[self.cursor_line - 1])
+            self.lines[self.cursor_line - 1].insert(
+                previous_length,
+                self.current_line.to_bytes(),
+            )
             del self.lines[self.cursor_line]
             self.cursor_line -= 1
-            self.cursor_column = previous
-            self.preferred_column = previous
+            self.cursor_column = previous_length
+            self.preferred_column = previous_length
             self._checkpoint_line = self.cursor_line
-            self._checkpoint_data = self.lines[self.cursor_line].to_bytes()[:previous]
-        else: return
+            self._checkpoint_data = (
+                self.lines[self.cursor_line].to_bytes()[:previous_length]
+            )
+        else:
+            return
+
         self._update_modified()
 
     def delete_char(self):
-        if self.cursor_column < len(self.current_line):
-            self._remember()
-            self.current_line.erase(self.cursor_column, 1)
-            self._update_modified()
+        if self.cursor_column >= len(self.current_line):
+            return
+
+        self._remember()
+        self.current_line.erase(self.cursor_column, 1)
+        self._update_modified()
 
     def delete_word(self):
         row = self.current_line.to_bytes()
-        if not row: return
-        first, last = StringOperations(self.current_line).word_bounds(self.cursor_column)
-        while last < len(row) and row[last] in b" \t": last += 1
+        if not row:
+            return
+
+        first, last = StringOperations(self.current_line).word_bounds(
+            self.cursor_column
+        )
+        while last < len(row) and row[last] in b" \t":
+            last += 1
+
         if last > first:
             self._remember()
-            self.current_line.erase(first, last-first)
+            self.current_line.erase(first, last - first)
             self.cursor_column = first
             self.preferred_column = first
             self._update_modified()
 
     def delete_line(self):
         self._remember()
-        if len(self.lines) == 1: self.lines[0].clear()
+        if len(self.lines) == 1:
+            self.lines[0].clear()
         else:
             del self.lines[self.cursor_line]
-            self.cursor_line = min(self.cursor_line, len(self.lines)-1)
+            self.cursor_line = min(self.cursor_line, len(self.lines) - 1)
+
         self.cursor_column = min(self.cursor_column, len(self.current_line))
         self.preferred_column = self.cursor_column
         self._update_modified()
         self._capture_line_checkpoint()
 
-    def copy_line(self): self.yank = self.current_line.to_bytes() + b"\n"
+    def copy_line(self):
+        self.yank = self.current_line.to_bytes() + b"\n"
+
     def copy_word(self):
-        first, last = StringOperations(self.current_line).word_bounds(self.cursor_column)
+        first, last = StringOperations(self.current_line).word_bounds(
+            self.cursor_column
+        )
         self.yank = self.current_line.to_bytes()[first:last]
 
     def paste(self):
-        if not self.yank: return
+        if not self.yank:
+            return
+
         self._remember()
         if self.yank.endswith(b"\n"):
-            self.lines.insert(self.cursor_line+1, ByteString(self.yank[:-1]))
+            self.lines.insert(
+                self.cursor_line + 1,
+                ByteString(self.yank[:-1]),
+            )
             self.cursor_line += 1
-            self.cursor_column = self.preferred_column = 0
+            self.cursor_column = 0
+            self.preferred_column = 0
             self._capture_line_checkpoint()
         else:
-            index = min(self.cursor_column+1, len(self.current_line))
+            index = min(self.cursor_column + 1, len(self.current_line))
             self.current_line.insert(index, self.yank)
-            self.cursor_column = index + len(self.yank)-1
+            self.cursor_column = index + len(self.yank) - 1
             self.preferred_column = self.cursor_column
+
         self._update_modified()
 
     def replace_char(self, value):
-        if self.cursor_column < len(self.current_line):
-            self._remember()
-            self.current_line.replace(self.cursor_column, 1, bytes([value]))
-            self._update_modified()
+        if self.cursor_column >= len(self.current_line):
+            return
+
+        self._remember()
+        self.current_line.replace(
+            self.cursor_column,
+            1,
+            bytes([value]),
+        )
+        self._update_modified()
 
     def clear_line(self):
         self._remember()
         self.current_line.clear()
-        self.cursor_column = self.preferred_column = 0
+        self.cursor_column = 0
+        self.preferred_column = 0
         self._update_modified()
 
     def search(self, needle, forward=True, include_cursor=True):
-        if not needle: return False
-        indexes = range(self.cursor_line, len(self.lines)) if forward else range(self.cursor_line, -1, -1)
+        if not needle:
+            return False
+
+        if forward:
+            indexes = range(self.cursor_line, len(self.lines))
+        else:
+            indexes = range(self.cursor_line, -1, -1)
+
         for row_index in indexes:
             row = self.lines[row_index].to_bytes()
             if row_index == self.cursor_line:
@@ -275,24 +363,34 @@ class EditorModel:
                 end = self.cursor_column + (1 if include_cursor else 0)
             else:
                 start, end = 0, len(row)
-            found = row.find(needle, start) if forward else row.rfind(needle, 0, end)
+
+            if forward:
+                found = row.find(needle, start)
+            else:
+                found = row.rfind(needle, 0, end)
+
             if found >= 0:
                 self.move(row_index, found)
                 return True
+
         return False
 
     def undo(self):
-        if self.undo_stack:
-            self.redo_stack.append(self._state())
-            self._restore(self.undo_stack.pop())
-            self._capture_line_checkpoint()
+        if not self.undo_stack:
+            return
+
+        self.redo_stack.append(self._state())
+        self._restore(self.undo_stack.pop())
+        self._capture_line_checkpoint()
 
     def undo_line(self):
         if self._checkpoint_line != self.cursor_line:
             self._capture_line_checkpoint()
             return
+
         if self.current_line.to_bytes() == self._checkpoint_data:
             return
+
         self._remember()
         self.lines[self.cursor_line] = ByteString(self._checkpoint_data)
         self.cursor_column = min(self.cursor_column, len(self.current_line))
@@ -308,4 +406,7 @@ class EditorModel:
 
     def numbered_lines(self):
         width = len(str(len(self.lines)))
-        return [f"{i:>{width}}  {row.to_bytes().decode('latin-1')}" for i, row in enumerate(self.lines, 1)]
+        return [
+            f"{index:>{width}}  {line.to_bytes().decode('latin-1')}"
+            for index, line in enumerate(self.lines, 1)
+        ]
