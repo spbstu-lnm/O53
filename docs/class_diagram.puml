@@ -1,16 +1,25 @@
 @startuml
 skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
 class EditorModel {
   - lines: list[ByteString]
   - cursor_line: int
   - cursor_column: int
+  - preferred_column: int
+  - filename: str
   - modified: bool
+  - saved_state: tuple
   + open(filename)
   + save(filename)
   + insert_bytes(value)
+  + move_vertical(offset)
   + search(needle, forward)
   + undo()
+  + undo_line()
+  + revert()
 }
+
 class ByteString {
   - value: MyString
   + insert(index, bytes)
@@ -18,26 +27,45 @@ class ByteString {
   + replace(index, count, bytes)
   + to_bytes()
 }
+
 class MyString <<C++ / pybind11>>
+
 class StringOperations <<Decorator>> {
   - wrapped: ByteString
   + word_bounds(index)
 }
+
 class EditorController {
   - model: EditorModel
   - view: EditorView
+  - commands: dict[str, Command]
   - history: CommandHistory
   + handle_key(key)
   + run()
+  - execute_action(name, args)
 }
-class EditorView { + draw() }
+
+class EditorView {
+  - model: EditorModel
+  - ui: CursesAdapter
+  - renderer: PlainTextRenderer
+  + draw()
+  + set_message(message)
+}
+
 class CursesAdapter <<Adapter>> {
   - window
   + read_key()
   + write(y, x, text)
   + move_cursor(y, x)
+  + show_cursor(visible)
 }
-abstract class Command { + execute(controller, argument) }
+
+interface Command {
+  + execute(controller, argument)
+}
+
+class ModelActionCommand
 class SaveCommand
 class OpenCommand
 class NumberCommand
@@ -48,24 +76,45 @@ class QuitCommand
 class ForceQuitCommand
 class WriteQuitCommand
 class RevertCommand
-class CommandHistory <<Singleton>> { + add(command) }
+
+class CommandHistory <<Singleton>> {
+  - entries: list[str]
+  + add(command)
+  + clear()
+}
+
+class PlainTextRenderer {
+  + render(text)
+}
+
+class SyntaxHighlightingDecorator <<Decorator>> {
+  - wrapped: PlainTextRenderer
+  + render(text)
+}
+
 EditorController --> EditorModel
 EditorController --> EditorView
 EditorController --> CommandHistory
-EditorController ..> Command : invokes
+EditorController ..> Command : creates and executes
 EditorView --> EditorModel
 EditorView --> CursesAdapter
-EditorModel *-- ByteString
+EditorView --> PlainTextRenderer
+EditorView --> SyntaxHighlightingDecorator
+EditorModel *-- "1..*" ByteString
 ByteString --> MyString : wraps
 StringOperations o--> ByteString : decorates
-Command <|-- SaveCommand
-Command <|-- OpenCommand
-Command <|-- NumberCommand
-Command <|-- ToggleNumberCommand
-Command <|-- SyntaxCommand
-Command <|-- HelpCommand
-Command <|-- QuitCommand
-Command <|-- ForceQuitCommand
-Command <|-- WriteQuitCommand
-Command <|-- RevertCommand
+
+Command <|.. ModelActionCommand
+Command <|.. SaveCommand
+Command <|.. OpenCommand
+Command <|.. NumberCommand
+Command <|.. ToggleNumberCommand
+Command <|.. SyntaxCommand
+Command <|.. HelpCommand
+Command <|.. QuitCommand
+Command <|.. ForceQuitCommand
+Command <|.. WriteQuitCommand
+Command <|.. RevertCommand
+
+SyntaxHighlightingDecorator o--> PlainTextRenderer : decorates
 @enduml
