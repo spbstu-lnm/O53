@@ -1,0 +1,71 @@
+@startuml
+skinparam classAttributeIconSize 0
+class EditorModel {
+  - lines: list[ByteString]
+  - cursor_line: int
+  - cursor_column: int
+  - modified: bool
+  + open(filename)
+  + save(filename)
+  + insert_bytes(value)
+  + search(needle, forward)
+  + undo()
+}
+class ByteString {
+  - value: MyString
+  + insert(index, bytes)
+  + erase(index, count)
+  + replace(index, count, bytes)
+  + to_bytes()
+}
+class MyString <<C++ / pybind11>>
+class StringOperations <<Decorator>> {
+  - wrapped: ByteString
+  + word_bounds(index)
+}
+class EditorController {
+  - model: EditorModel
+  - view: EditorView
+  - history: CommandHistory
+  + handle_key(key)
+  + run()
+}
+class EditorView { + draw() }
+class CursesAdapter <<Adapter>> {
+  - window
+  + read_key()
+  + write(y, x, text)
+  + move_cursor(y, x)
+}
+abstract class Command { + execute(controller, argument) }
+class SaveCommand
+class OpenCommand
+class NumberCommand
+class ToggleNumberCommand
+class SyntaxCommand
+class HelpCommand
+class QuitCommand
+class ForceQuitCommand
+class WriteQuitCommand
+class RevertCommand
+class CommandHistory <<Singleton>> { + add(command) }
+EditorController --> EditorModel
+EditorController --> EditorView
+EditorController --> CommandHistory
+EditorController ..> Command : invokes
+EditorView --> EditorModel
+EditorView --> CursesAdapter
+EditorModel *-- ByteString
+ByteString --> MyString : wraps
+StringOperations o--> ByteString : decorates
+Command <|-- SaveCommand
+Command <|-- OpenCommand
+Command <|-- NumberCommand
+Command <|-- ToggleNumberCommand
+Command <|-- SyntaxCommand
+Command <|-- HelpCommand
+Command <|-- QuitCommand
+Command <|-- ForceQuitCommand
+Command <|-- WriteQuitCommand
+Command <|-- RevertCommand
+@enduml

@@ -1,0 +1,73 @@
+from myvim.controller import EditorController
+from myvim.model import EditorModel
+from myvim.strings import ByteString
+
+
+class DummyUI:
+    height = 24
+
+
+class DummyView:
+    def __init__(self):
+        self.mode = "NORMAL"
+        self.command_buffer = ""
+        self.search_buffer = ""
+        self.status_message = ""
+        self.ui = DummyUI()
+    def set_message(self, value): self.status_message = value
+
+
+def setup():
+    model, view = EditorModel(), DummyView()
+    return model, view, EditorController(model, view)
+
+
+def test_insert_mode():
+    model, view, controller = setup()
+    for key in map(ord, "iabc"):
+        controller.handle_key(key)
+    controller.handle_key(27)
+    assert model.current_line.to_bytes() == b"abc"
+    assert view.mode == "NORMAL"
+
+
+def test_command_write(tmp_path):
+    model, view, controller = setup()
+    target = tmp_path / "file.txt"
+    model.insert_bytes(b"payload")
+    view.mode, view.command_buffer = "COMMAND", f"w {target}"
+    controller.handle_key(10)
+    assert target.read_bytes() == b"payload"
+
+
+def test_quit_refuses_modified_document():
+    model, view, controller = setup()
+    model.insert_bytes(b"x")
+    view.mode, view.command_buffer = "COMMAND", "q"
+    controller.handle_key(10)
+    assert view.mode == "NORMAL"
+    assert "No write" in view.status_message
+
+
+def test_set_num_and_force_quit():
+    model, view, controller = setup()
+    view.mode, view.command_buffer = "COMMAND", "set num"
+    controller.handle_key(10)
+    assert model.numbered
+    view.mode, view.command_buffer = "COMMAND", "q!"
+    controller.handle_key(10)
+    assert view.mode == "QUIT"
+
+
+def test_ng_gg_dd_and_r():
+    model, view, controller = setup()
+    model.lines = [ByteString(str(i).encode()) for i in range(1, 12)]
+    controller.handle_key(ord("1")); controller.handle_key(ord("0")); controller.handle_key(ord("G"))
+    assert model.cursor_line == 9
+    controller.handle_key(ord("g")); controller.handle_key(ord("g"))
+    assert model.cursor_line == 0
+    controller.handle_key(ord("d")); controller.handle_key(ord("d"))
+    assert model.lines[0].to_bytes() == b"2"
+    controller.handle_key(ord("r")); controller.handle_key(ord("X"))
+    assert model.lines[0].to_bytes() == b"X"
+    assert view.mode == "NORMAL"

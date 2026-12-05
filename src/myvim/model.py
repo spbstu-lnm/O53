@@ -1,0 +1,225 @@
+"""Document model for MyVim."""
+
+from pathlib import Path
+from .strings import ByteString, StringOperations
+
+
+class EditorModel:
+    def __init__(self, filename=None):
+        self.filename = filename
+        self.lines = [ByteString()]
+        self.cursor_line = self.cursor_column = 0
+        self.modified = False
+        self.numbered = False
+        self.syntax_highlight = False
+        self.trailing_newline = False
+        self.yank = b""
+        self.undo_stack = []
+        self.redo_stack = []
+        self.saved_state = ((b"",), False)
+        if filename:
+            self.open(filename)
+
+    @property
+    def current_line(self): return self.lines[self.cursor_line]
+    @property
+    def line_count(self): return len(self.lines)
+
+    def _state(self):
+        return tuple(line.to_bytes() for line in self.lines), self.trailing_newline
+
+    def _remember(self):
+        self.undo_stack.append(self._state())
+        self.undo_stack = self.undo_stack[-500:]
+        self.redo_stack.clear()
+
+    def _update_modified(self):
+        self.modified = self._state() != self.saved_state
+
+    def _restore(self, state):
+        rows, self.trailing_newline = state
+        self.lines = [ByteString(row) for row in rows] or [ByteString()]
+        self.cursor_line = min(self.cursor_line, len(self.lines)-1)
+        self.cursor_column = min(self.cursor_column, len(self.current_line))
+        self._update_modified()
+
+    def open(self, filename):
+        raw = Path(filename).read_bytes()
+        self.trailing_newline = raw.endswith(b"\n")
+        rows = raw.split(b"\n")
+        if self.trailing_newline: rows.pop()
+        self.lines = [ByteString(row[:-1] if row.endswith(b"\r") else row) for row in rows] or [ByteString()]
+        self.filename = str(filename)
+        self.cursor_line = self.cursor_column = 0
+        self.saved_state = self._state()
+        self.modified = False
+        self.undo_stack.clear()
+        self.redo_stack.clear()
+
+    def save(self, filename=None):
+        target = filename or self.filename or "untitled.txt"
+        data = b"\n".join(row.to_bytes() for row in self.lines)
+        if self.trailing_newline: data += b"\n"
+        Path(target).write_bytes(data)
+        self.filename = str(target)
+        self.saved_state = self._state()
+        self.modified = False
+
+    def move(self, line, column):
+        self.cursor_line = min(max(line, 0), len(self.lines)-1)
+        self.cursor_column = min(max(column, 0), len(self.current_line))
+
+    def move_horizontal(self, offset): self.move(self.cursor_line, self.cursor_column+offset)
+    def move_vertical(self, offset): self.move(self.cursor_line+offset, self.cursor_column)
+    def line_start(self): self.cursor_column = 0
+    def line_end(self): self.cursor_column = max(0, len(self.current_line)-1)
+
+    def word_end(self):
+        data = self.current_line.to_bytes()
+        if not data: return
+        word = lambda c: chr(c).isalnum() or c == 95
+        i = min(self.cursor_column, len(data)-1)
+        if word(data[i]):
+            i += 1
+            while i < len(data) and word(data[i]): i += 1
+        while i < len(data) and not word(data[i]): i += 1
+        while i < len(data) and word(data[i]): i += 1
+        self.cursor_column = min(max(i-1, 0), len(data)-1)
+
+    def word_start(self):
+        data = self.current_line.to_bytes()
+        if not data: self.cursor_column = 0; return
+        word = lambda c: chr(c).isalnum() or c == 95
+        i = min(self.cursor_column, len(data)-1)
+        if i and (not word(data[i]) or word(data[i-1])): i -= 1
+        while i >= 0 and not word(data[i]): i -= 1
+        while i > 0 and word(data[i-1]): i -= 1
+        self.cursor_column = max(i, 0)
+
+    def insert_bytes(self, value):
+        if not value: return
+        self._remember()
+        self.current_line.insert(self.cursor_column, value)
+        self.cursor_column += len(value)
+        self._update_modified()
+
+    def insert_newline(self):
+        self._remember()
+        row = self.current_line.to_bytes()
+        self.lines[self.cursor_line] = ByteString(row[:self.cursor_column])
+        self.lines.insert(self.cursor_line+1, ByteString(row[self.cursor_column:]))
+        self.cursor_line += 1
+        self.cursor_column = 0
+        self.trailing_newline = False
+        self._update_modified()
+
+    def open_line_below(self):
+        self._remember()
+        self.lines.insert(self.cursor_line+1, ByteString())
+        self.cursor_line += 1
+        self.cursor_column = 0
+        self.trailing_newline = False
+        self._update_modified()
+
+    def backspace(self):
+        if self.cursor_column:
+            self._remember()
+            self.current_line.erase(self.cursor_column-1, 1)
+            self.cursor_column -= 1
+        elif self.cursor_line:
+            self._remember()
+            previous = len(self.lines[self.cursor_line-1])
+            self.lines[self.cursor_line-1].insert(previous, self.current_line.to_bytes())
+            del self.lines[self.cursor_line]
+            self.cursor_line -= 1
+            self.cursor_column = previous
+        else: return
+        self._update_modified()
+
+    def delete_char(self):
+        if self.cursor_column < len(self.current_line):
+            self._remember()
+            self.current_line.erase(self.cursor_column, 1)
+            self._update_modified()
+
+    def delete_word(self):
+        row = self.current_line.to_bytes()
+        if not row: return
+        first, last = StringOperations(self.current_line).word_bounds(self.cursor_column)
+        while last < len(row) and row[last] in b" \t": last += 1
+        if last > first:
+            self._remember()
+            self.current_line.erase(first, last-first)
+            self.cursor_column = first
+            self._update_modified()
+
+    def delete_line(self):
+        self._remember()
+        if len(self.lines) == 1: self.lines[0].clear()
+        else:
+            del self.lines[self.cursor_line]
+            self.cursor_line = min(self.cursor_line, len(self.lines)-1)
+        self.cursor_column = min(self.cursor_column, len(self.current_line))
+        self._update_modified()
+
+    def copy_line(self): self.yank = self.current_line.to_bytes() + b"\n"
+    def copy_word(self):
+        first, last = StringOperations(self.current_line).word_bounds(self.cursor_column)
+        self.yank = self.current_line.to_bytes()[first:last]
+
+    def paste(self):
+        if not self.yank: return
+        self._remember()
+        if self.yank.endswith(b"\n"):
+            self.lines.insert(self.cursor_line+1, ByteString(self.yank[:-1]))
+            self.cursor_line += 1
+            self.cursor_column = 0
+        else:
+            index = min(self.cursor_column+1, len(self.current_line))
+            self.current_line.insert(index, self.yank)
+            self.cursor_column = index + len(self.yank)-1
+        self._update_modified()
+
+    def replace_char(self, value):
+        if self.cursor_column < len(self.current_line):
+            self._remember()
+            self.current_line.replace(self.cursor_column, 1, bytes([value]))
+            self._update_modified()
+
+    def clear_line(self):
+        self._remember()
+        self.current_line.clear()
+        self.cursor_column = 0
+        self._update_modified()
+
+    def search(self, needle, forward=True, include_cursor=True):
+        if not needle: return False
+        indexes = range(self.cursor_line, len(self.lines)) if forward else range(self.cursor_line, -1, -1)
+        for row_index in indexes:
+            row = self.lines[row_index].to_bytes()
+            if row_index == self.cursor_line:
+                start = self.cursor_column + (0 if include_cursor else 1)
+                end = self.cursor_column + (1 if include_cursor else 0)
+            else:
+                start, end = 0, len(row)
+            found = row.find(needle, start) if forward else row.rfind(needle, 0, end)
+            if found >= 0:
+                self.move(row_index, found)
+                return True
+        return False
+
+    def undo(self):
+        if self.undo_stack:
+            self.redo_stack.append(self._state())
+            self._restore(self.undo_stack.pop())
+
+    def undo_line(self): self.undo()
+
+    def revert(self):
+        self._restore(self.saved_state)
+        self.undo_stack.clear()
+        self.redo_stack.clear()
+
+    def numbered_lines(self):
+        width = len(str(len(self.lines)))
+        return [f"{i:>{width}}  {row.to_bytes().decode('latin-1')}" for i, row in enumerate(self.lines, 1)]
