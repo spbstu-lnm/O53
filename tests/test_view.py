@@ -143,7 +143,10 @@ def test_guideline_is_drawn_at_one_based_text_column(monkeypatch):
 
     view.draw()
 
-    assert window.highlights == [(0, 79, 1, curses.A_REVERSE)]
+    assert window.highlights == [
+        (row, 79, 1, curses.A_REVERSE)
+        for row in range(window.getmaxyx()[0] - 1)
+    ]
 
 
 def test_guideline_accounts_for_line_number_gutter(monkeypatch):
@@ -158,4 +161,7 @@ def test_guideline_accounts_for_line_number_gutter(monkeypatch):
 
     view.draw()
 
-    assert window.highlights == [(0, 9, 1, curses.A_REVERSE)]
+    assert window.highlights == [
+        (row, 9, 1, curses.A_REVERSE)
+        for row in range(window.getmaxyx()[0] - 1)
+    ]
