@@ -1,3 +1,5 @@
+import curses
+
 from myvim.controller import EditorController
 from myvim.model import EditorModel
 from myvim.strings import ByteString
@@ -33,6 +35,25 @@ def test_insert_mode():
     controller.handle_key(27)
     assert model.current_line.to_bytes() == b"abc"
     assert view.mode == "NORMAL"
+
+def test_insert_mode_supports_arrows_and_page_navigation():
+    model, view, controller = setup()
+    model.lines = [ByteString(f"line-{index:02}".encode()) for index in range(50)]
+    model.move(0, 2)
+
+    controller.handle_key(ord("i"))
+    controller.handle_key(curses.KEY_RIGHT)
+    controller.handle_key(curses.KEY_DOWN)
+    controller.handle_key(curses.KEY_NPAGE)
+    controller.handle_key(curses.KEY_PPAGE)
+    controller.handle_key(curses.KEY_LEFT)
+
+    assert view.mode == "INSERT"
+    assert (model.cursor_line, model.cursor_column) == (1, 2)
+
+    controller.handle_key(ord("X"))
+    assert model.lines[1].to_bytes() == b"liXne-01"
+    assert (model.cursor_line, model.cursor_column) == (1, 3)
 
 
 def test_command_write(tmp_path):
