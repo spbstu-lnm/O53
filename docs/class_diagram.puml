@@ -73,6 +73,7 @@ class SaveCommand
 class OpenCommand
 class NumberCommand
 class ToggleNumberCommand
+class SetPositionCommand
 class SyntaxCommand
 class HelpCommand
 class QuitCommand
@@ -112,6 +113,7 @@ Command <|.. SaveCommand
 Command <|.. OpenCommand
 Command <|.. NumberCommand
 Command <|.. ToggleNumberCommand
+Command <|.. SetPositionCommand
 Command <|.. SyntaxCommand
 Command <|.. HelpCommand
 Command <|.. QuitCommand
