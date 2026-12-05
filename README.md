@@ -56,6 +56,11 @@ last operation; U restores the current line to its checkpoint.
 - S: clear the current line and insert.
 - r: replace one character.
 
+Use the arrow keys to move the cursor and PageUp/PageDown to navigate by a
+screenful without leaving insert mode. The cursor is a blinking block in
+normal mode and a blinking vertical bar in insert mode when supported by the
+terminal.
+
 Press Esc to return to normal mode.
 
 ## Search
@@ -92,9 +97,9 @@ Run the unit tests:
 
     python -m pytest -q
 
-The suite covers byte-oriented editing, navigation, search, undo/revert,
-command handling, decorators, and round-tripping a text file larger than
-512 KiB.
+The suite covers byte-oriented editing, navigation in normal and insert
+modes, search, undo/revert, command handling, cursor presentation, line-ending
+preservation, and round-tripping a text file larger than 512 KiB.
 
 ## Byte handling
 
