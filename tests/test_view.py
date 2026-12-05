@@ -63,8 +63,6 @@ def test_view_switches_cursor_shape_between_normal_and_insert(monkeypatch):
     assert events[-2:] == ["refresh", ("style", "line", True)]
 
 
-
-
 def test_tabs_expand_to_fixed_tab_stops():
     expanded, column = EditorView._expand_tabs("a\tb\tc")
 
@@ -105,7 +103,6 @@ def test_cursor_position_accounts_for_tabs_after_number_gutter(monkeypatch):
     view.draw()
 
     assert window.moves[-1] == (0, 14)
-
 
 
 def test_help_mode_uses_a_separate_screen(monkeypatch):
