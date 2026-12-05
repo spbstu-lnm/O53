@@ -127,10 +127,14 @@ class EditorView:
                 if self.mode in ("INSERT", "COMMAND", "SEARCH_FORWARD", "SEARCH_BACKWARD")
                 else "block"
             )
-            self.ui.set_cursor_style(cursor_shape, blink=True)
+        else:
+            cursor_shape = None
+
         self.ui.show_cursor(cursor_visible)
         self.ui.refresh()
+        # Apply the cursor style after curses has flushed the screen update.
+        if cursor_shape is not None:
+            self.ui.set_cursor_style(cursor_shape, blink=True)
 
     def restore_terminal_cursor(self):
         self.ui.reset_cursor_style()
-        self.ui.show_cursor(True)
