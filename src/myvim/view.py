@@ -63,7 +63,8 @@ class EditorView:
         except curses.error:
             pass
 
-    def set_message(self, message): self.status_message = message
+    def set_message(self, message):
+        self.status_message = message
 
     def _segments(self, text):
         renderer = self.syntax_renderer if self.model.syntax_highlight else self.plain_renderer
@@ -75,12 +76,15 @@ class EditorView:
         height, width = self.ui.height, self.ui.width
         if height < 2 or width < 8:
             self.ui.write(0, 0, "Terminal too small")
+            self.ui.show_cursor(False)
             self.ui.refresh()
             return
         command_mode = self.mode in ("COMMAND", "SEARCH_FORWARD", "SEARCH_BACKWARD")
         visible = height - (2 if command_mode else 1)
-        if self.model.cursor_line < self.top_line: self.top_line = self.model.cursor_line
-        if self.model.cursor_line >= self.top_line+visible: self.top_line = self.model.cursor_line-visible+1
+        if self.model.cursor_line < self.top_line:
+            self.top_line = self.model.cursor_line
+        if self.model.cursor_line >= self.top_line + visible:
+            self.top_line = self.model.cursor_line - visible + 1
         for screen_row in range(visible):
             index = self.top_line+screen_row
             if index >= self.model.line_count: break
@@ -104,7 +108,8 @@ class EditorView:
         if command_mode:
             prompt = ":" if self.mode == "COMMAND" else "/" if self.mode == "SEARCH_FORWARD" else "?"
             value = self.command_buffer if self.mode == "COMMAND" else self.search_buffer
-            self.ui.write(height-1, 0, (prompt+value).ljust(width)[:width], curses.A_REVERSE)
+            prompt_text = (prompt + value).ljust(width)[:width]
+            self.ui.write(height - 1, 0, prompt_text, curses.A_REVERSE)
             self.ui.move_cursor(height-1, min(len(prompt+value), width-1))
         elif self.mode == "HELP":
             help_text = [
@@ -115,10 +120,13 @@ class EditorView:
                 "Ex: :o file, :w [file], :x, :wq!, :q, :q!, :e!, :number",
                 "Options: :set num, :sy, :h",
             ]
-            for y, line in enumerate(help_text[:visible]): self.ui.write(y, 0, line[:width])
+            for y, line in enumerate(help_text[:visible]):
+                self.ui.write(y, 0, line[:width])
         else:
             offset = 5 if self.model.numbered else 0
-            self.ui.move_cursor(self.model.cursor_line-self.top_line, self.model.cursor_column+offset)
+            screen_row = self.model.cursor_line - self.top_line
+            screen_column = self.model.cursor_column + offset
+            self.ui.move_cursor(screen_row, screen_column)
 
         cursor_visible = self.mode != "HELP"
         if cursor_visible:
