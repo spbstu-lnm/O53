@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=65", "wheel", "pybind11>=2.10"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "myvim-o53"
+version = "0.1.0"
+description = "Vim-like terminal text editor for OOP laboratory work"
+requires-python = ">=3.10"
+
+[project.scripts]
+myvim = "myvim.__main__:main"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
