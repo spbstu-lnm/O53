@@ -76,25 +76,62 @@ class EditorModel:
 
     def word_end(self):
         data = self.current_line.to_bytes()
-        if not data: return
-        word = lambda c: chr(c).isalnum() or c == 95
-        i = min(self.cursor_column, len(data)-1)
-        if word(data[i]):
-            i += 1
-            while i < len(data) and word(data[i]): i += 1
-        while i < len(data) and not word(data[i]): i += 1
-        while i < len(data) and word(data[i]): i += 1
-        self.cursor_column = min(max(i-1, 0), len(data)-1)
+        if not data:
+            self.cursor_column = 0
+            return
+
+        is_word = lambda byte: chr(byte).isalnum() or byte == ord("_")
+        index = min(self.cursor_column, len(data) - 1)
+
+        if is_word(data[index]):
+            end = index + 1
+            while end < len(data) and is_word(data[end]):
+                end += 1
+            if index != end - 1:
+                self.cursor_column = end - 1
+                return
+            index = end
+
+        while index < len(data) and not is_word(data[index]):
+            index += 1
+        if index == len(data):
+            self.cursor_column = len(data) - 1
+            return
+
+        end = index
+        while end < len(data) and is_word(data[end]):
+            end += 1
+        self.cursor_column = end - 1
 
     def word_start(self):
         data = self.current_line.to_bytes()
-        if not data: self.cursor_column = 0; return
-        word = lambda c: chr(c).isalnum() or c == 95
-        i = min(self.cursor_column, len(data)-1)
-        if i and (not word(data[i]) or word(data[i-1])): i -= 1
-        while i >= 0 and not word(data[i]): i -= 1
-        while i > 0 and word(data[i-1]): i -= 1
-        self.cursor_column = max(i, 0)
+        if not data:
+            self.cursor_column = 0
+            return
+
+        is_word = lambda byte: chr(byte).isalnum() or byte == ord("_")
+        index = min(self.cursor_column, len(data) - 1)
+
+        if is_word(data[index]):
+            start = index
+            while start > 0 and is_word(data[start - 1]):
+                start -= 1
+            if start != index:
+                self.cursor_column = start
+                return
+            index = start - 1
+        else:
+            index -= 1
+
+        while index >= 0 and not is_word(data[index]):
+            index -= 1
+        if index < 0:
+            self.cursor_column = 0
+            return
+
+        while index > 0 and is_word(data[index - 1]):
+            index -= 1
+        self.cursor_column = index
 
     def insert_bytes(self, value):
         if not value: return
