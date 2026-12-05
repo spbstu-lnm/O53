@@ -1,5 +1,6 @@
 """Singleton command history."""
 
+
 class CommandHistory:
     _instance = None
 
@@ -14,4 +15,5 @@ class CommandHistory:
         if value and (not self.entries or self.entries[-1] != value):
             self.entries.append(value)
 
-    def clear(self): self.entries.clear()
+    def clear(self):
+        self.entries.clear()
