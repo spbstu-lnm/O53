@@ -43,8 +43,9 @@ line; $ to move to its end; w and b for word navigation; gg for the first
 line; G for the last line; NG for line N; PageUp and PageDown for screen
 navigation.
 
-Editing: x deletes a character; diw deletes a word and following spaces;
-dd deletes a line; yy copies a line; yw copies a word; p pastes; u undoes the
+Editing: x deletes a character; r followed by a character replaces the
+character under the cursor; diw deletes a word and following spaces; dd
+deletes a line; yy copies a line; yw copies a word; p pastes; u undoes the
 last operation; U restores the current line to its checkpoint.
 
 ## Insert mode
@@ -54,7 +55,6 @@ last operation; U restores the current line to its checkpoint.
 - A: insert at the end of the line.
 - o: open a new line below and insert.
 - S: clear the current line and insert.
-- r: replace one character.
 
 Use the arrow keys to move the cursor and PageUp/PageDown to navigate by a
 screenful without leaving insert mode. The cursor is a blinking block in
