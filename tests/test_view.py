@@ -19,6 +19,10 @@ def test_syntax_decorator_splits_keyword_and_plain_text():
 
 
 class DummyWindow:
+    def __init__(self):
+        self.writes = []
+        self.moves = []
+
     def getmaxyx(self):
         return 24, 80
 
@@ -26,10 +30,10 @@ class DummyWindow:
         pass
 
     def addstr(self, y, x, text, attr=0):
-        pass
+        self.writes.append((y, x, text, attr))
 
     def move(self, y, x):
-        pass
+        self.moves.append((y, x))
 
     def refresh(self):
         pass
@@ -52,3 +56,45 @@ def test_view_switches_cursor_shape_between_normal_and_insert(monkeypatch):
     view.draw()
     assert events[-2:] == ["refresh", ("style", "line", True)]
 
+
+
+
+def test_tabs_expand_to_fixed_tab_stops():
+    expanded, column = EditorView._expand_tabs("a\tb\tc")
+
+    assert expanded == "a       b       c"
+    assert column == 17
+
+
+def test_cursor_position_accounts_for_tabs_in_insert_mode(monkeypatch):
+    window = DummyWindow()
+    model = EditorModel()
+    model.insert_bytes(b"a\tb")
+    model.move(0, 2)
+
+    view = EditorView(window, model)
+    view.mode = "INSERT"
+    monkeypatch.setattr(view.ui, "show_cursor", lambda visible: None)
+    monkeypatch.setattr(view.ui, "set_cursor_style", lambda shape, blink=True: None)
+
+    view.draw()
+
+    assert (0, 0, "a       b", 0) in window.writes
+    assert window.moves[-1] == (0, 8)
+
+
+def test_cursor_position_accounts_for_tabs_after_number_gutter(monkeypatch):
+    window = DummyWindow()
+    model = EditorModel()
+    model.numbered = True
+    model.insert_bytes(b"a\tb")
+    model.move(0, 2)
+
+    view = EditorView(window, model)
+    view.mode = "INSERT"
+    monkeypatch.setattr(view.ui, "show_cursor", lambda visible: None)
+    monkeypatch.setattr(view.ui, "set_cursor_style", lambda shape, blink=True: None)
+
+    view.draw()
+
+    assert window.moves[-1] == (0, 13)
