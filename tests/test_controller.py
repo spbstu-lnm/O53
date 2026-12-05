@@ -131,3 +131,14 @@ def test_history_records_normal_mode_commands():
     _, _, controller = setup()
     controller.handle_key(ord("l"))
     assert CommandHistory().entries[-1] == "move_horizontal"
+
+def test_insert_mode_keeps_tab_as_a_single_byte():
+    model, view, controller = setup()
+
+    controller.handle_key(ord("i"))
+    controller.handle_key(9)
+
+    assert view.mode == "INSERT"
+    assert model.current_line.to_bytes() == b"\t"
+    assert model.cursor_column == 1
+
