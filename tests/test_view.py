@@ -34,17 +34,18 @@ def test_view_switches_cursor_shape_between_normal_and_insert(monkeypatch):
     from myvim.view import EditorView
 
     view = EditorView(DummyWindow(), EditorModel())
-    styles = []
+    events = []
     monkeypatch.setattr(
         view.ui,
         "set_cursor_style",
-        lambda shape, blink=True: styles.append((shape, blink)),
+        lambda shape, blink=True: events.append(("style", shape, blink)),
     )
+    monkeypatch.setattr(view.ui, "refresh", lambda: events.append("refresh"))
 
     view.draw()
-    assert styles[-1] == ("block", True)
+    assert events[-2:] == ["refresh", ("style", "block", True)]
 
     view.mode = "INSERT"
     view.draw()
-    assert styles[-1] == ("line", True)
+    assert events[-2:] == ["refresh", ("style", "line", True)]
 
