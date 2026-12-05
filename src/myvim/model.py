@@ -17,7 +17,7 @@ class EditorModel:
         self.yank = b""
         self.undo_stack = []
         self.redo_stack = []
-        self.saved_state = ((b"",), False, b"\\n")
+        self.saved_state = self._state()
         self._checkpoint_line = 0
         self._checkpoint_data = b""
         if filename is not None:
