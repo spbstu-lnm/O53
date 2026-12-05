@@ -2,7 +2,7 @@ from myvim.commands import (
     SetLineGuideCommand,
     SyntaxCommand,
     ToggleNumberCommand,
-  )
+)
 from myvim.history import CommandHistory
 from myvim.model import EditorModel
 
