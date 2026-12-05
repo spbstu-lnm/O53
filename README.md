@@ -83,8 +83,10 @@ direction. Press Esc to cancel search input.
 - :e!: discard changes and restore the saved document.
 - :number: jump to the specified line.
 - :set num: toggle line numbering.
-- :set line col: move the cursor to the specified 1-based line and column.
-  Coordinates beyond the document are clamped to the last available position.
+- :set line col: toggle a vertical guideline at the specified 1-based text
+  column. Repeating the command for the active column disables the guideline;
+  specifying another column moves it. The column is measured in displayed
+  character cells, with tab characters expanded to 8-column tab stops.
 - :sy: enable lightweight syntax highlighting.
 - :h: show help.
 
