@@ -185,15 +185,12 @@ class EditorController:
         else: self.pending = ""
 
     def run(self):
-        try:
-            while self.view.mode != "QUIT":
-                self.view.draw()
-                try: key = self.view.ui.read_key()
-                except KeyboardInterrupt:
-                    if self.model.modified:
-                        self.view.set_message("Unsaved changes: use :q! to discard")
-                        continue
-                    break
-                self.handle_key(key)
-        finally:
-            self.view.restore_terminal_cursor()
+        while self.view.mode != "QUIT":
+            self.view.draw()
+            try: key = self.view.ui.read_key()
+            except KeyboardInterrupt:
+                if self.model.modified:
+                    self.view.set_message("Unsaved changes: use :q! to discard")
+                    continue
+                break
+            self.handle_key(key)
