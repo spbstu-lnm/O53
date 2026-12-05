@@ -51,28 +51,29 @@ class ToggleNumberCommand(Command):
         controller.view.set_message(f"Line numbering {state}")
 
 
-class SetPositionCommand(Command):
-    """Move the cursor to a one-based line and column."""
+class SetLineGuideCommand(Command):
+    """Toggle the vertical editor guideline at a one-based column."""
 
     def execute(self, controller, argument=""):
         parts = argument.split()
-        if len(parts) != 2:
+        if len(parts) != 2 or parts[0] != "line":
             raise ValueError("Usage: :set line col")
 
         try:
-            line, column = (int(part, 10) for part in parts)
+            column = int(parts[1], 10)
         except ValueError as error:
             raise ValueError("Usage: :set line col") from error
 
-        if line < 1 or column < 1:
-            raise ValueError("Usage: :set line col (positive integers required)")
+        if column < 1:
+            raise ValueError("Usage: :set line col (col must be positive)")
 
-        controller.model.move(line - 1, column - 1)
-        actual_line = controller.model.cursor_line + 1
-        actual_column = controller.model.cursor_column + 1
-        controller.view.set_message(
-            f"Cursor moved to line {actual_line}, column {actual_column}"
-        )
+        enabled = controller.view.toggle_guideline(column)
+        if enabled:
+            controller.view.set_message(
+                f"Guideline enabled at column {column}"
+            )
+        else:
+            controller.view.set_message("Guideline disabled")
 
 
 class SyntaxCommand(Command):
