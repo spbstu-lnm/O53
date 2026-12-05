@@ -102,7 +102,7 @@ class EditorView:
         self.status_message = message
 
     def toggle_guideline(self, column):
-        """Enable a guideline or disable it when the same column is selected."""
+        """Toggle the vertical guideline at a one-based text column."""
         if self.guideline_column == column:
             self.guideline_column = None
             return False
@@ -144,21 +144,23 @@ class EditorView:
             self.top_line = self.model.cursor_line - visible + 1
         for screen_row in range(visible):
             index = self.top_line + screen_row
-            if index >= self.model.line_count:
-                break
-            text = self.model.lines[index].to_bytes().decode("latin-1")
             prefix = f"{index+1:>5} " if self.model.numbered else ""
-            self.ui.write(screen_row, 0, prefix, curses.A_DIM)
-            text_column = 0
-            for part, attr in self._segments(text):
-                expanded, next_column = self._expand_tabs(part, text_column)
-                self.ui.write(
-                    screen_row,
-                    len(prefix) + text_column,
-                    expanded,
-                    attr,
-                )
-                text_column = next_column
+            if index < self.model.line_count:
+                text = self.model.lines[index].to_bytes().decode("latin-1")
+                self.ui.write(screen_row, 0, prefix, curses.A_DIM)
+                text_column = 0
+                for part, attr in self._segments(text):
+                    expanded, next_column = self._expand_tabs(
+                        part,
+                        text_column,
+                    )
+                    self.ui.write(
+                        screen_row,
+                        len(prefix) + text_column,
+                        expanded,
+                        attr,
+                    )
+                    text_column = next_column
 
             if self.guideline_column is not None:
                 guideline_x = len(prefix) + self.guideline_column - 1
