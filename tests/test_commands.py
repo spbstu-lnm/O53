@@ -1,4 +1,4 @@
-from myvim.commands import SyntaxCommand, ToggleNumberCommand
+from myvim.commands import SetPositionCommand, SyntaxCommand, ToggleNumberCommand
 from myvim.history import CommandHistory
 from myvim.model import EditorModel
 
