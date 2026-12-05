@@ -174,7 +174,6 @@ class EditorModel:
         self.lines.insert(self.cursor_line+1, ByteString(row[self.cursor_column:]))
         self.cursor_line += 1
         self.cursor_column = self.preferred_column = 0
-        self.trailing_newline = False
         self._update_modified()
         self._capture_line_checkpoint()
 
@@ -183,7 +182,6 @@ class EditorModel:
         self.lines.insert(self.cursor_line+1, ByteString())
         self.cursor_line += 1
         self.cursor_column = self.preferred_column = 0
-        self.trailing_newline = False
         self._update_modified()
         self._capture_line_checkpoint()
 
