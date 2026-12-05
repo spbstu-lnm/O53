@@ -10,7 +10,8 @@ class CommandHistory:
         return cls._instance
 
     def add(self, command):
-        if command and (not self.entries or self.entries[-1] != command):
-            self.entries.append(command)
+        value = str(command)
+        if value and (not self.entries or self.entries[-1] != value):
+            self.entries.append(value)
 
     def clear(self): self.entries.clear()
