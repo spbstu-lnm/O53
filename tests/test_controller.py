@@ -71,3 +71,12 @@ def test_ng_gg_dd_and_r():
     controller.handle_key(ord("r")); controller.handle_key(ord("X"))
     assert model.lines[0].to_bytes() == b"X"
     assert view.mode == "NORMAL"
+
+
+def test_numeric_ex_command_jumps_to_line():
+    model, view, controller = setup()
+    model.lines = [ByteString(str(i).encode()) for i in range(1, 15)]
+    controller.view.mode = "COMMAND"
+    controller.view.command_buffer = "12"
+    controller.handle_key(10)
+    assert model.cursor_line == 11
