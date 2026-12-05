@@ -18,7 +18,6 @@ def test_configure_curses_uses_short_escape_delay(monkeypatch):
     assert delays == [50]
 
 
-
 def test_terminal_cursor_is_restored_after_curses_wrapper(monkeypatch):
     events = []
 
