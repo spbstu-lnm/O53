@@ -106,7 +106,11 @@ class EditorView:
         self.ui.write(status_row, 0, status.ljust(width)[:width], curses.A_REVERSE)
 
         if command_mode:
-            prompt = ":" if self.mode == "COMMAND" else "/" if self.mode == "SEARCH_FORWARD" else "?"
+            prompt = {
+                "COMMAND": ":",
+                "SEARCH_FORWARD": "/",
+                "SEARCH_BACKWARD": "?",
+            }[self.mode]
             value = self.command_buffer if self.mode == "COMMAND" else self.search_buffer
             prompt_text = (prompt + value).ljust(width)[:width]
             self.ui.write(height - 1, 0, prompt_text, curses.A_REVERSE)
