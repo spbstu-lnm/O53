@@ -159,7 +159,11 @@ class EditorView:
             for y, line in enumerate(help_text[:visible]):
                 self.ui.write(y, 0, line[:width])
         else:
-            offset = 5 if self.model.numbered else 0
+            offset = (
+                len(f"{self.model.cursor_line + 1:>5} ")
+                if self.model.numbered
+                else 0
+            )
             screen_row = self.model.cursor_line - self.top_line
             line_text = self.model.current_line.to_bytes().decode("latin-1")
             screen_column = offset + self._display_column(
