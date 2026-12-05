@@ -24,17 +24,24 @@ def main():
     parser.add_argument("file", nargs="?", help="file to edit")
     args = parser.parse_args()
 
+    editor_view = None
+
     def run(stdscr):
+        nonlocal editor_view
         stdscr.keypad(True)
         model = EditorModel(args.file)
-        view = EditorView(stdscr, model)
-        EditorController(model, view).run()
+        editor_view = EditorView(stdscr, model)
+        EditorController(model, editor_view).run()
 
     try:
         curses.wrapper(run)
     except (OSError, ValueError) as error:
         print(f"myvim: {error}")
         raise SystemExit(1)
+    finally:
+        # curses.wrapper() has called endwin() by this point.
+        if editor_view is not None:
+            editor_view.restore_terminal_cursor()
 
 
 if __name__ == "__main__":
