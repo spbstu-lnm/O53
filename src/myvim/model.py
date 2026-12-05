@@ -6,7 +6,7 @@ from .strings import ByteString, StringOperations
 
 class EditorModel:
     def __init__(self, filename=None):
-        self.filename = filename
+        self.filename = str(filename) if filename is not None else None
         self.lines = [ByteString()]
         self.cursor_line = self.cursor_column = self.preferred_column = 0
         self.modified = False
@@ -19,7 +19,7 @@ class EditorModel:
         self.saved_state = ((b"",), False)
         self._checkpoint_line = 0
         self._checkpoint_data = b""
-        if filename:
+        if filename is not None:
             self.open(filename)
         else:
             self._capture_line_checkpoint()
@@ -101,7 +101,7 @@ class EditorModel:
     def word_end(self):
         data = self.current_line.to_bytes()
         if not data:
-            self.cursor_column = 0
+            self.cursor_column = self.preferred_column = 0
             return
 
         is_word = lambda byte: chr(byte).isalnum() or byte == ord("_")
@@ -112,20 +112,20 @@ class EditorModel:
             while end < len(data) and is_word(data[end]):
                 end += 1
             if index != end - 1:
-                self.cursor_column = end - 1
+                self.cursor_column = self.preferred_column = end - 1
                 return
             index = end
 
         while index < len(data) and not is_word(data[index]):
             index += 1
         if index == len(data):
-            self.cursor_column = len(data) - 1
+            self.cursor_column = self.preferred_column = len(data) - 1
             return
 
         end = index
         while end < len(data) and is_word(data[end]):
             end += 1
-        self.cursor_column = end - 1
+        self.cursor_column = self.preferred_column = end - 1
 
     def word_start(self):
         data = self.current_line.to_bytes()
@@ -141,7 +141,7 @@ class EditorModel:
             while start > 0 and is_word(data[start - 1]):
                 start -= 1
             if start != index:
-                self.cursor_column = start
+                self.cursor_column = self.preferred_column = start
                 return
             index = start - 1
         else:
@@ -150,12 +150,12 @@ class EditorModel:
         while index >= 0 and not is_word(data[index]):
             index -= 1
         if index < 0:
-            self.cursor_column = 0
+            self.cursor_column = self.preferred_column = 0
             return
 
         while index > 0 and is_word(data[index - 1]):
             index -= 1
-        self.cursor_column = index
+        self.cursor_column = self.preferred_column = index
 
     def insert_bytes(self, value):
         if not value: return
