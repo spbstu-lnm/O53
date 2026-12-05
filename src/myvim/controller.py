@@ -102,7 +102,7 @@ class EditorController:
         if key == 27: self.view.mode = "NORMAL"; self.view.set_message("")
         elif key in (curses.KEY_BACKSPACE, 127, 8): self._execute_action("backspace")
         elif key in (10, 13, curses.KEY_ENTER): self._execute_action("insert_newline")
-        elif key == 9: self.model.insert_bytes(b"\t")
+        elif key == 9: self._execute_action("insert_bytes", b"\t")
         elif 32 <= key <= 255: self._execute_action("insert_bytes", bytes([key]))
 
     def _replace_key(self, key):
