@@ -35,6 +35,10 @@ class EditorController:
             self.commands[command].execute(self)
             self.view.mode = "NORMAL"
             return
+        if command.isdigit() and int(command) > 0:
+            self.model.move(int(command) - 1, 0)
+            self.view.mode = "NORMAL"
+            return
         if command == "wq!":
             self.commands[command].execute(self)
             return
