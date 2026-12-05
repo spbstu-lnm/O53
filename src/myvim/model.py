@@ -13,10 +13,11 @@ class EditorModel:
         self.numbered = False
         self.syntax_highlight = False
         self.trailing_newline = False
+        self.line_ending = b"\\n"
         self.yank = b""
         self.undo_stack = []
         self.redo_stack = []
-        self.saved_state = ((b"",), False)
+        self.saved_state = ((b"",), False, b"\\n")
         self._checkpoint_line = 0
         self._checkpoint_data = b""
         if filename is not None:
@@ -30,7 +31,7 @@ class EditorModel:
     def line_count(self): return len(self.lines)
 
     def _state(self):
-        return tuple(line.to_bytes() for line in self.lines), self.trailing_newline
+        return tuple(line.to_bytes() for line in self.lines), self.trailing_newline, self.line_ending
 
     def _remember(self):
         self.undo_stack.append(self._state())
@@ -41,7 +42,7 @@ class EditorModel:
         self.modified = self._state() != self.saved_state
 
     def _restore(self, state):
-        rows, self.trailing_newline = state
+        rows, self.trailing_newline, self.line_ending = state
         self.lines = [ByteString(row) for row in rows] or [ByteString()]
         self.cursor_line = min(self.cursor_line, len(self.lines)-1)
         self.cursor_column = min(self.cursor_column, len(self.current_line))
