@@ -52,6 +52,46 @@ def test_crlf_round_trip(tmp_path):
     model.save(str(target))
     assert target.read_bytes() == source.read_bytes()
 
+def test_insert_newline_preserves_existing_final_newline(tmp_path):
+    source = tmp_path / "source.txt"
+    target = tmp_path / "target.txt"
+    source.write_bytes(b"first\nsecond\n")
+
+    model = EditorModel(str(source))
+    model.move(0, 2)
+    model.insert_newline()
+    model.save(str(target))
+
+    assert target.read_bytes() == b"fi\nrst\nsecond\n"
+
+
+def test_open_line_below_preserves_existing_final_newline(tmp_path):
+    source = tmp_path / "source.txt"
+    target = tmp_path / "target.txt"
+    source.write_bytes(b"first\nsecond\n")
+
+    model = EditorModel(str(source))
+    model.move(1, 0)
+    model.open_line_below()
+    model.save(str(target))
+
+    assert target.read_bytes() == b"first\nsecond\n\n"
+
+
+def test_embedded_nul_is_rejected_by_bytestring():
+    import pytest
+    from myvim.strings import ByteString
+
+    with pytest.raises(ValueError, match="embedded NUL"):
+        ByteString(b"left\0right")
+
+    value = ByteString(b"abc")
+    with pytest.raises(ValueError, match="embedded NUL"):
+        value.insert(1, b"\0")
+    with pytest.raises(ValueError, match="embedded NUL"):
+        value.replace(0, 1, b"\0")
+    assert value.find(b"\0") == -1
+
 
 def test_vertical_motion_restores_preferred_column():
     model = EditorModel()
