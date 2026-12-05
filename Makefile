@@ -11,4 +11,4 @@ run:
 	$(PYTHON) -m myvim $(FILE)
 
 clean:
-	rm -rf build *.egg-info src/*.so src/myvim/__pycache__ .pytest_cache
+	rm -rf build dist *.egg-info *.so *.pyd src/myvim/__pycache__ .pytest_cache
