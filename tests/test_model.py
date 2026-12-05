@@ -7,6 +7,16 @@ def test_bytestring_one_byte_values():
     assert len(value) == 4
     assert value.to_bytes() == b"abc\xff"
 
+def test_new_document_uses_extensionless_untitled_name(tmp_path, monkeypatch):
+    model = EditorModel()
+    assert model.filename == "untitled"
+
+    monkeypatch.chdir(tmp_path)
+    model.save()
+
+    assert (tmp_path / "untitled").read_bytes() == b""
+    assert not (tmp_path / "untitled.txt").exists()
+
 
 def test_insert_newline_and_backspace():
     model = EditorModel()
