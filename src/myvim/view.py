@@ -92,7 +92,7 @@ class EditorView:
                 self.ui.write(screen_row, column, part, attr)
                 column += len(part)
 
-        name = self.model.filename or "[No Name]"
+        name = self.model.filename or "untitled"
         status = (f" {self.mode}  {name}  {self.model.cursor_line+1}/"
                   f"{self.model.line_count}  col {self.model.cursor_column+1} "
                   f"{'[+]' if self.model.modified else ''}")
@@ -116,9 +116,21 @@ class EditorView:
                 "Options: :set num, :sy, :h",
             ]
             for y, line in enumerate(help_text[:visible]): self.ui.write(y, 0, line[:width])
-            self.ui.show_cursor(False)
         else:
             offset = 5 if self.model.numbered else 0
             self.ui.move_cursor(self.model.cursor_line-self.top_line, self.model.cursor_column+offset)
-        self.ui.show_cursor(True if self.mode != "HELP" else False)
+
+        cursor_visible = self.mode != "HELP"
+        if cursor_visible:
+            cursor_shape = (
+                "line"
+                if self.mode in ("INSERT", "COMMAND", "SEARCH_FORWARD", "SEARCH_BACKWARD")
+                else "block"
+            )
+            self.ui.set_cursor_style(cursor_shape, blink=True)
+        self.ui.show_cursor(cursor_visible)
         self.ui.refresh()
+
+    def restore_terminal_cursor(self):
+        self.ui.reset_cursor_style()
+        self.ui.show_cursor(True)
