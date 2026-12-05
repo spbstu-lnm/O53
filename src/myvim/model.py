@@ -6,7 +6,7 @@ from .strings import ByteString, StringOperations
 
 class EditorModel:
     def __init__(self, filename=None):
-        self.filename = str(filename) if filename is not None else None
+        self.filename = str(filename) if filename is not None else "untitled"
         self.lines = [ByteString()]
         self.cursor_line = self.cursor_column = self.preferred_column = 0
         self.modified = False
@@ -65,7 +65,7 @@ class EditorModel:
         self._capture_line_checkpoint()
 
     def save(self, filename=None):
-        target = filename or self.filename or "untitled.txt"
+        target = filename or self.filename or "untitled"
         data = self.line_ending.join(row.to_bytes() for row in self.lines)
         if self.trailing_newline: data += self.line_ending
         Path(target).write_bytes(data)
