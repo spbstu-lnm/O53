@@ -51,7 +51,7 @@ class EditorView:
         "Edit: i I A o S r x diw dd yy yw p u U",
         "Search: /text<Enter>, ?text<Enter>, n, N",
         "Ex: :o file, :w [file], :x, :wq!, :q, :q!, :e!, :number",
-        "Options: :set num, :sy, :h",
+        "Options: :set num, :set line col, :sy, :h",
     )
 
     @classmethod
