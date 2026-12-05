@@ -36,6 +36,7 @@ def test_insert_mode():
     assert model.current_line.to_bytes() == b"abc"
     assert view.mode == "NORMAL"
 
+
 def test_insert_mode_supports_arrows_and_page_navigation():
     model, view, controller = setup()
     model.lines = [ByteString(f"line-{index:02}".encode()) for index in range(50)]
@@ -47,6 +48,8 @@ def test_insert_mode_supports_arrows_and_page_navigation():
     controller.handle_key(curses.KEY_NPAGE)
     controller.handle_key(curses.KEY_PPAGE)
     controller.handle_key(curses.KEY_LEFT)
+    controller.handle_key(curses.KEY_UP)
+    controller.handle_key(curses.KEY_DOWN)
 
     assert view.mode == "INSERT"
     assert (model.cursor_line, model.cursor_column) == (1, 2)
