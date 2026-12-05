@@ -3,7 +3,7 @@
 import curses
 
 from .commands import (
-    ForceQuitCommand, HelpCommand, NumberCommand, OpenCommand, QuitCommand,
+    ForceQuitCommand, HelpCommand, ModelActionCommand, NumberCommand, OpenCommand, QuitCommand,
     RevertCommand, SaveCommand, SyntaxCommand, ToggleNumberCommand, WriteQuitCommand,
 )
 from .history import CommandHistory
@@ -22,6 +22,13 @@ class EditorController:
             "q": QuitCommand(), "q!": ForceQuitCommand(), "x": WriteQuitCommand(),
             "wq!": WriteQuitCommand(), "e!": RevertCommand(),
         }
+
+    def _execute_action(self, method_name, *args):
+        command = ModelActionCommand(method_name, *args)
+        result = command.execute(self)
+        self.history.add(command)
+        return result
+
 
     def _insert_mode(self, mode="INSERT"):
         self.view.mode = mode
@@ -93,33 +100,33 @@ class EditorController:
 
     def _insert_key(self, key):
         if key == 27: self.view.mode = "NORMAL"; self.view.set_message("")
-        elif key in (curses.KEY_BACKSPACE, 127, 8): self.model.backspace()
-        elif key in (10, 13, curses.KEY_ENTER): self.model.insert_newline()
+        elif key in (curses.KEY_BACKSPACE, 127, 8): self._execute_action("backspace")
+        elif key in (10, 13, curses.KEY_ENTER): self._execute_action("insert_newline")
         elif key == 9: self.model.insert_bytes(b"\t")
-        elif 32 <= key <= 255: self.model.insert_bytes(bytes([key]))
+        elif 32 <= key <= 255: self._execute_action("insert_bytes", bytes([key]))
 
     def _replace_key(self, key):
         if key == 27: self.view.mode = "NORMAL"
         elif 32 <= key <= 255:
-            self.model.replace_char(key)
+            self._execute_action("replace_char", key)
             self.view.mode = "NORMAL"
 
     def _normal_key(self, key):
         if self.pending == "g" and key == ord("g"):
-            self.model.move(0, 0); self.pending = ""; return
+            self._execute_action("move", 0, 0); self.pending = ""; return
         if self.pending == "d" and key == ord("d"):
-            self.model.delete_line(); self.pending = ""; return
+            self._execute_action("delete_line"); self.pending = ""; return
         if self.pending == "d" and key == ord("i"):
             self.pending = "di"; return
         if self.pending == "di" and key == ord("w"):
-            self.model.delete_word(); self.pending = ""; return
+            self._execute_action("delete_word"); self.pending = ""; return
         if self.pending == "y" and key == ord("y"):
-            self.model.copy_line(); self.pending = ""; return
+            self._execute_action("copy_line"); self.pending = ""; return
         if self.pending == "y" and key == ord("w"):
-            self.model.copy_word(); self.pending = ""; return
+            self._execute_action("copy_word"); self.pending = ""; return
         if self.pending.isdigit():
             if key == ord("G"):
-                self.model.move(int(self.pending)-1, 0); self.pending = ""; return
+                self._execute_action("move", int(self.pending)-1, 0); self.pending = ""; return
             if ord("0") <= key <= ord("9"):
                 self.pending += chr(key); return
             self.pending = ""
@@ -130,36 +137,36 @@ class EditorController:
             self.view.mode = "SEARCH_FORWARD"; self.view.search_buffer = ""
         elif key == ord("?"):
             self.view.mode = "SEARCH_BACKWARD"; self.view.search_buffer = ""
-        elif key in (curses.KEY_RIGHT, ord("l")): self.model.move_horizontal(1)
-        elif key in (curses.KEY_LEFT, ord("h")): self.model.move_horizontal(-1)
-        elif key in (curses.KEY_UP, ord("k")): self.model.move_vertical(-1)
-        elif key in (curses.KEY_DOWN, ord("j")): self.model.move_vertical(1)
-        elif key in (ord("0"), ord("^")): self.model.line_start()
-        elif key == ord("$"): self.model.line_end()
-        elif key == ord("w"): self.model.word_end()
-        elif key == ord("b"): self.model.word_start()
+        elif key in (curses.KEY_RIGHT, ord("l")): self._execute_action("move_horizontal", 1)
+        elif key in (curses.KEY_LEFT, ord("h")): self._execute_action("move_horizontal", -1)
+        elif key in (curses.KEY_UP, ord("k")): self._execute_action("move_vertical", -1)
+        elif key in (curses.KEY_DOWN, ord("j")): self._execute_action("move_vertical", 1)
+        elif key in (ord("0"), ord("^")): self._execute_action("line_start")
+        elif key == ord("$"): self._execute_action("line_end")
+        elif key == ord("w"): self._execute_action("word_end")
+        elif key == ord("b"): self._execute_action("word_start")
         elif key == ord("i"): self._insert_mode()
-        elif key == ord("I"): self.model.line_start(); self._insert_mode()
-        elif key == ord("A"): self.model.move(self.model.cursor_line, len(self.model.current_line)); self._insert_mode()
-        elif key == ord("o"): self.model.open_line_below(); self._insert_mode()
-        elif key == ord("S"): self.model.clear_line(); self._insert_mode()
+        elif key == ord("I"): self._execute_action("line_start"); self._insert_mode()
+        elif key == ord("A"): self._execute_action("move", self.model.cursor_line, len(self.model.current_line)); self._insert_mode()
+        elif key == ord("o"): self._execute_action("open_line_below"); self._insert_mode()
+        elif key == ord("S"): self._execute_action("clear_line"); self._insert_mode()
         elif key == ord("r"): self._insert_mode("REPLACE")
-        elif key == ord("x"): self.model.delete_char()
+        elif key == ord("x"): self._execute_action("delete_char")
         elif key == ord("d"): self.pending = "d"
         elif key == ord("y"): self.pending = "y"
-        elif key == ord("p"): self.model.paste()
-        elif key == ord("u"): self.model.undo()
-        elif key == ord("U"): self.model.undo_line()
+        elif key == ord("p"): self._execute_action("paste")
+        elif key == ord("u"): self._execute_action("undo")
+        elif key == ord("U"): self._execute_action("undo_line")
         elif key == ord("n") and self.last_search:
             if not self.model.search(self.last_search, self.last_search_forward, False):
                 self.view.set_message("Pattern not found")
         elif key == ord("N") and self.last_search:
             if not self.model.search(self.last_search, not self.last_search_forward, False):
                 self.view.set_message("Pattern not found")
-        elif key == curses.KEY_PPAGE: self.model.move_vertical(-max(1, self.view.ui.height-2))
-        elif key == curses.KEY_NPAGE: self.model.move_vertical(max(1, self.view.ui.height-2))
+        elif key == curses.KEY_PPAGE: self._execute_action("move_vertical", -max(1, self.view.ui.height-2))
+        elif key == curses.KEY_NPAGE: self._execute_action("move_vertical", max(1, self.view.ui.height-2))
         elif key == ord("g"): self.pending = "g"
-        elif key == ord("G"): self.model.move(self.model.line_count-1, 0)
+        elif key == ord("G"): self._execute_action("move", self.model.line_count-1, 0)
         elif ord("1") <= key <= ord("9"): self.pending = chr(key)
         else: self.pending = ""
 
