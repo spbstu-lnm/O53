@@ -43,7 +43,7 @@ class EditorController:
             self.view.mode = "NORMAL"
             return
         if command.isdigit() and int(command) > 0:
-            self.model.move(int(command) - 1, 0)
+            self._execute_action("move", int(command) - 1, 0)
             self.view.mode = "NORMAL"
             return
         if command == "wq!":
@@ -91,7 +91,7 @@ class EditorController:
             forward = self.view.mode == "SEARCH_FORWARD"
             self.last_search, self.last_search_forward = needle, forward
             self.view.search_buffer = ""
-            if not self.model.search(needle, forward, include_cursor=True):
+            if not self._execute_action("search", needle, forward, True):
                 self.view.set_message("Pattern not found")
             else: self.view.set_message("")
             self.view.mode = "NORMAL"
@@ -158,10 +158,10 @@ class EditorController:
         elif key == ord("u"): self._execute_action("undo")
         elif key == ord("U"): self._execute_action("undo_line")
         elif key == ord("n") and self.last_search:
-            if not self.model.search(self.last_search, self.last_search_forward, False):
+            if not self._execute_action("search", self.last_search, self.last_search_forward, False):
                 self.view.set_message("Pattern not found")
         elif key == ord("N") and self.last_search:
-            if not self.model.search(self.last_search, not self.last_search_forward, False):
+            if not self._execute_action("search", self.last_search, not self.last_search_forward, False):
                 self.view.set_message("Pattern not found")
         elif key == curses.KEY_PPAGE: self._execute_action("move_vertical", -max(1, self.view.ui.height-2))
         elif key == curses.KEY_NPAGE: self._execute_action("move_vertical", max(1, self.view.ui.height-2))
