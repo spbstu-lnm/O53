@@ -13,7 +13,7 @@ class EditorModel:
         self.numbered = False
         self.syntax_highlight = False
         self.trailing_newline = False
-        self.line_ending = b"\\n"
+        self.line_ending = b"\n"
         self.yank = b""
         self.undo_stack = []
         self.redo_stack = []
@@ -51,6 +51,7 @@ class EditorModel:
 
     def open(self, filename):
         raw = Path(filename).read_bytes()
+        self.line_ending = b"\r\n" if b"\r\n" in raw else b"\n"
         self.trailing_newline = raw.endswith(b"\n")
         rows = raw.split(b"\n")
         if self.trailing_newline: rows.pop()
@@ -65,8 +66,8 @@ class EditorModel:
 
     def save(self, filename=None):
         target = filename or self.filename or "untitled.txt"
-        data = b"\n".join(row.to_bytes() for row in self.lines)
-        if self.trailing_newline: data += b"\n"
+        data = self.line_ending.join(row.to_bytes() for row in self.lines)
+        if self.trailing_newline: data += self.line_ending
         Path(target).write_bytes(data)
         self.filename = str(target)
         self.saved_state = self._state()
