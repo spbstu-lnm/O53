@@ -92,11 +92,15 @@ def test_numeric_ex_command_jumps_to_line():
 
 def test_command_prefix_is_cleared_after_invalid_continuation():
     model, view, controller = setup()
+    model.insert_bytes(b"abc")
+    model.move(0, 0)
+
     controller.handle_key(ord("g"))
     controller.handle_key(ord("x"))
     controller.handle_key(ord("g"))
+
+    assert model.current_line.to_bytes() == b"bc"
     assert controller.pending == "g"
-    assert model.cursor_line == 0
 
 
 def test_history_records_normal_mode_commands():
