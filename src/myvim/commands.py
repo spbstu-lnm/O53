@@ -51,6 +51,30 @@ class ToggleNumberCommand(Command):
         controller.view.set_message(f"Line numbering {state}")
 
 
+class SetPositionCommand(Command):
+    """Move the cursor to a one-based line and column."""
+
+    def execute(self, controller, argument=""):
+        parts = argument.split()
+        if len(parts) != 2:
+            raise ValueError("Usage: :set line col")
+
+        try:
+            line, column = (int(part, 10) for part in parts)
+        except ValueError as error:
+            raise ValueError("Usage: :set line col") from error
+
+        if line < 1 or column < 1:
+            raise ValueError("Usage: :set line col (positive integers required)")
+
+        controller.model.move(line - 1, column - 1)
+        actual_line = controller.model.cursor_line + 1
+        actual_column = controller.model.cursor_column + 1
+        controller.view.set_message(
+            f"Cursor moved to line {actual_line}, column {actual_column}"
+        )
+
+
 class SyntaxCommand(Command):
     def execute(self, controller, argument=""):
         controller.model.syntax_highlight = True
