@@ -403,6 +403,7 @@ EditorModel "1" -- "0..*" StringOperations : creates for word operations
 
 ' Test doubles are isolated from the run-time object model.
 TestControllerDummyView "1" *-- "1" TestControllerDummyUI : ui
+TestMainDummyController "1" o-- "1" TestMainDummyView : view
 
 note right of ByteString
   Exactly one backing implementation is active
