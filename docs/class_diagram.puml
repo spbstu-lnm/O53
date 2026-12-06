@@ -11,7 +11,6 @@ skinparam class {
   ArrowColor Black
   BorderColor Black
 }
-hide methods
 hide empty members
 
 package "MVC application" {
@@ -102,7 +101,7 @@ package "MVC application" {
     +status_message: str
     +command_buffer: str
     +search_buffer: str
-    +guideline_column: int | None
+    +guideline_column: Optional[int]
     +plain_renderer: PlainTextRenderer
     +syntax_renderer: SyntaxHighlightingDecorator
 
@@ -120,7 +119,7 @@ package "MVC application" {
 
 package "Command pattern" {
   abstract class Command <<interface>> {
-    {abstract} +execute(controller, argument)
+    +{abstract} execute(controller, argument)
   }
 
   class ModelActionCommand {
@@ -178,7 +177,7 @@ package "Command pattern" {
 
 package "Text storage and decorators" {
   class ByteString {
-    +value: MyString | Fallback
+    +value: MyString or Fallback
     +__init__(value)
     +__len__()
     +to_bytes()
@@ -228,10 +227,10 @@ package "Terminal adapter" {
     +window: curses.window
     +height: int
     +width: int
-    -_cursor_style_code: int | None
-    -_terminal_fd: int | None
-    -_cursor_style_capability: bytes | None
-    -_cursor_reset_capability: bytes | None
+    -_cursor_style_code: Optional[int]
+    -_terminal_fd: Optional[int]
+    -_cursor_style_capability: Optional[bytes]
+    -_cursor_reset_capability: Optional[bytes]
     -_supports_decscusr: bool
 
     +__init__(window)
@@ -254,7 +253,7 @@ package "Terminal adapter" {
 
 package "Command history" {
   class CommandHistory <<Singleton>> {
-    -_instance: CommandHistory | None
+    -_instance: Optional[CommandHistory]
     +entries: list[str]
     +__new__()
     +add(command)
