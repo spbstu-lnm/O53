@@ -332,7 +332,6 @@ package "Native extension" {
 
 package "Test doubles" {
   class "View (test_commands.py)" as TestCommandsView {
-    +mode: str
     +guideline_column: int | None
     +__init__()
     +set_message(value)
@@ -414,7 +413,8 @@ EditorController "1" o-- "1" EditorModel : model
 EditorController "1" o-- "1" EditorView : view
 EditorController "1" o-- "1" CommandHistory : history
 EditorModel "1" o-- "0..*" ModelObserver : observers
-EditorView "1" *-- "0..1" EditorSnapshot : latest snapshot
+EditorView "1" -- "0..1" EditorSnapshot : latest snapshot
+ModelObserver "0..*" -- "1" EditorSnapshot : notification payload
 CursesAdapter "1" o-- "1" CursesWindow : window
 StringOperations "0..*" o-- "1" ByteString : wrapped
 SyntaxHighlightingDecorator "1" o-- "1" PlainTextRenderer : wrapped
