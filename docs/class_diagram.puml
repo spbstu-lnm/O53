@@ -385,6 +385,10 @@ package "Test doubles" {
     +keypad(enabled)
   }
 
+  class "DummyModel (test_main.py)" as TestMainDummyModel <<test double>> {
+    +add_observer(observer)
+  }
+
   class "DummyView (test_main.py)" as TestMainDummyView {
     +restore_terminal_cursor()
   }
@@ -446,5 +450,6 @@ EditorModel "1" -- "0..*" StringOperations : creates for word operations
 ' Test doubles are isolated from the run-time object model.
 TestModelRecordingObserver "1" *-- "0..*" EditorSnapshot : received snapshots
 TestMainDummyController "1" o-- "1" TestMainDummyView : view
+TestMainDummyModel "1" -- "1" TestMainDummyView : notifies on subscription
 
 @enduml
