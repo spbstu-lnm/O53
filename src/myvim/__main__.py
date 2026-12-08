@@ -30,7 +30,8 @@ def main():
         nonlocal editor_view
         stdscr.keypad(True)
         model = EditorModel(args.file)
-        editor_view = EditorView(stdscr, model)
+        editor_view = EditorView(stdscr)
+        model.add_observer(editor_view)
         EditorController(model, editor_view).run()
 
     try:

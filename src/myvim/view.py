@@ -1,9 +1,10 @@
-"""Curses view, including status line and lightweight syntax coloring."""
+"""Curses view driven by immutable model-observer snapshots."""
 
 import curses
 import re
 
 from .curses_adapter import CursesAdapter
+from .model import EditorSnapshot, ModelObserver
 
 
 class PlainTextRenderer:
@@ -43,7 +44,7 @@ class SyntaxHighlightingDecorator:
         return parts
 
 
-class EditorView:
+class EditorView(ModelObserver):
     TAB_WIDTH = 8
     HELP_TEXT = (
         "MyVim help: press q or ESC to close",
@@ -78,14 +79,11 @@ class EditorView:
                 column += 1
         return column
 
-    def __init__(self, window, model):
+    def __init__(self, window):
         self.ui = CursesAdapter(window)
-        self.model = model
+        self.snapshot: EditorSnapshot | None = None
         self.top_line = 0
-        self.mode = "NORMAL"
         self.status_message = ""
-        self.command_buffer = ""
-        self.search_buffer = ""
         self.guideline_column = None
         self.plain_renderer = PlainTextRenderer()
         self.syntax_renderer = SyntaxHighlightingDecorator(self.plain_renderer)
@@ -97,6 +95,19 @@ class EditorView:
             curses.init_pair(3, curses.COLOR_YELLOW, -1)
         except curses.error:
             pass
+
+    def on_model_changed(self, snapshot: EditorSnapshot) -> None:
+        """Receive a model update; the view never queries the model directly."""
+        self.snapshot = snapshot
+
+    def read_key(self):
+        """Read a terminal key through the adapter."""
+        return self.ui.read_key()
+
+    @property
+    def page_height(self):
+        """Number of document rows used for one page movement."""
+        return max(1, self.ui.height - 2)
 
     def set_message(self, message):
         self.status_message = message
@@ -110,7 +121,12 @@ class EditorView:
         return True
 
     def _segments(self, text):
-        renderer = self.syntax_renderer if self.model.syntax_highlight else self.plain_renderer
+        snapshot = self.snapshot
+        renderer = (
+            self.syntax_renderer
+            if snapshot is not None and snapshot.syntax_highlight
+            else self.plain_renderer
+        )
         return renderer.render(text)
 
     def _draw_help(self):
@@ -123,7 +139,8 @@ class EditorView:
         self.ui.show_cursor(False)
         self.ui.refresh()
 
-    def draw(self):
+    def draw(self, mode, input_text=""):
+        """Render the latest observer snapshot and transient controller input."""
         self.ui.refresh_size()
         self.ui.clear()
         height, width = self.ui.height, self.ui.width
@@ -132,21 +149,30 @@ class EditorView:
             self.ui.show_cursor(False)
             self.ui.refresh()
             return
-        if self.mode == "HELP":
+
+        if mode == "HELP":
             self._draw_help()
             return
 
-        command_mode = self.mode in ("COMMAND", "SEARCH_FORWARD", "SEARCH_BACKWARD")
+        snapshot = self.snapshot
+        if snapshot is None:
+            self.ui.write(0, 0, "Waiting for model state")
+            self.ui.show_cursor(False)
+            self.ui.refresh()
+            return
+
+        command_mode = mode in ("COMMAND", "SEARCH_FORWARD", "SEARCH_BACKWARD")
         visible = height - (2 if command_mode else 1)
-        if self.model.cursor_line < self.top_line:
-            self.top_line = self.model.cursor_line
-        if self.model.cursor_line >= self.top_line + visible:
-            self.top_line = self.model.cursor_line - visible + 1
+        if snapshot.cursor_line < self.top_line:
+            self.top_line = snapshot.cursor_line
+        if snapshot.cursor_line >= self.top_line + visible:
+            self.top_line = snapshot.cursor_line - visible + 1
+
         for screen_row in range(visible):
             index = self.top_line + screen_row
-            prefix = f"{index+1:>5} " if self.model.numbered else ""
-            if index < self.model.line_count:
-                text = self.model.lines[index].to_bytes().decode("latin-1")
+            prefix = f"{index+1:>5} " if snapshot.numbered else ""
+            if index < snapshot.line_count:
+                text = snapshot.lines[index].decode("latin-1")
                 self.ui.write(screen_row, 0, prefix, curses.A_DIM)
                 text_column = 0
                 for part, attr in self._segments(text):
@@ -166,53 +192,56 @@ class EditorView:
                 guideline_x = len(prefix) + self.guideline_column - 1
                 self.ui.highlight(screen_row, guideline_x)
 
-        name = self.model.filename or "untitled"
-        status = (f" {self.mode}  {name}  {self.model.cursor_line+1}/"
-                  f"{self.model.line_count}  col {self.model.cursor_column+1} "
-                  f"{'[+]' if self.model.modified else ''}")
+        name = snapshot.filename or "untitled"
+        status = (
+            f" {mode}  {name}  {snapshot.cursor_line+1}/"
+            f"{snapshot.line_count}  col {snapshot.cursor_column+1} "
+            f"{'[+]' if snapshot.modified else ''}"
+        )
         if self.status_message:
             status += f" | {self.status_message}"
         status_row = height - 2 if command_mode else height - 1
-        self.ui.write(status_row, 0, status.ljust(width)[:width], curses.A_REVERSE)
+        self.ui.write(
+            status_row,
+            0,
+            status.ljust(width)[:width],
+            curses.A_REVERSE,
+        )
 
         if command_mode:
             prompt = {
                 "COMMAND": ":",
                 "SEARCH_FORWARD": "/",
                 "SEARCH_BACKWARD": "?",
-            }[self.mode]
-            value = self.command_buffer if self.mode == "COMMAND" else self.search_buffer
-            prompt_text = (prompt + value).ljust(width)[:width]
+            }[mode]
+            prompt_text = (prompt + input_text).ljust(width)[:width]
             self.ui.write(height - 1, 0, prompt_text, curses.A_REVERSE)
-            self.ui.move_cursor(height-1, min(len(prompt+value), width-1))
+            self.ui.move_cursor(
+                height - 1,
+                min(len(prompt + input_text), width - 1),
+            )
         else:
             offset = (
-                len(f"{self.model.cursor_line + 1:>5} ")
-                if self.model.numbered
+                len(f"{snapshot.cursor_line + 1:>5} ")
+                if snapshot.numbered
                 else 0
             )
-            screen_row = self.model.cursor_line - self.top_line
-            line_text = self.model.current_line.to_bytes().decode("latin-1")
+            screen_row = snapshot.cursor_line - self.top_line
+            line_text = snapshot.lines[snapshot.cursor_line].decode("latin-1")
             screen_column = offset + self._display_column(
-                line_text[:self.model.cursor_column]
+                line_text[:snapshot.cursor_column]
             )
             self.ui.move_cursor(screen_row, screen_column)
 
-        cursor_visible = self.mode != "HELP"
-        if cursor_visible:
-            cursor_shape = (
-                "line"
-                if self.mode in ("INSERT", "COMMAND", "SEARCH_FORWARD", "SEARCH_BACKWARD")
-                else "block"
-            )
-        else:
-            cursor_shape = None
-
+        cursor_visible = mode != "HELP"
+        cursor_shape = (
+            "line"
+            if mode in ("INSERT", "COMMAND", "SEARCH_FORWARD", "SEARCH_BACKWARD")
+            else "block"
+        )
         self.ui.show_cursor(cursor_visible)
         self.ui.refresh()
-        # Apply the cursor style after curses has flushed the screen update.
-        if cursor_shape is not None:
-            self.ui.set_cursor_style(cursor_shape, blink=True)
+        self.ui.set_cursor_style(cursor_shape, blink=True)
 
     def restore_terminal_cursor(self):
         self.ui.reset_cursor_style()

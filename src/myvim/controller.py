@@ -24,6 +24,9 @@ class EditorController:
         self.model = model
         self.view = view
         self.history = CommandHistory()
+        self.mode = "NORMAL"
+        self.command_buffer = ""
+        self.search_buffer = ""
         self.pending = ""
         self.last_search = b""
         self.last_search_forward = True
@@ -49,28 +52,30 @@ class EditorController:
         return result
 
     def _move_page(self, direction):
-        lines = max(1, self.view.ui.height - 2)
-        self._execute_action("move_vertical", direction * lines)
+        self._execute_action(
+            "move_vertical",
+            direction * self.view.page_height,
+        )
 
     def _insert_mode(self, mode="INSERT"):
-        self.view.mode = mode
+        self.mode = mode
         self.view.set_message(f"-- {mode} --")
 
     def _run_ex(self, raw):
         command = raw.strip()
         if not command:
-            self.view.mode = "NORMAL"
+            self.mode = "NORMAL"
             return
 
         self.history.add(command)
         if command == "set num":
             self.commands[command].execute(self)
-            self.view.mode = "NORMAL"
+            self.mode = "NORMAL"
             return
 
         if command.isdigit() and int(command) > 0:
             self._execute_action("move", int(command) - 1, 0)
-            self.view.mode = "NORMAL"
+            self.mode = "NORMAL"
             return
 
         if command == "wq!":
@@ -88,16 +93,16 @@ class EditorController:
         else:
             raise ValueError(f"Not an editor command: {command}")
 
-        if self.view.mode not in ("HELP", "QUIT"):
-            self.view.mode = "NORMAL"
+        if self.mode not in ("HELP", "QUIT"):
+            self.mode = "NORMAL"
 
     def handle_key(self, key):
-        mode = self.view.mode
+        mode = self.mode
         if mode == "QUIT":
             return
         if mode == "HELP":
             if key in (27, ord("q")):
-                self.view.mode = "NORMAL"
+                self.mode = "NORMAL"
         elif mode == "COMMAND":
             self._command_key(key)
         elif mode in ("SEARCH_FORWARD", "SEARCH_BACKWARD"):
@@ -111,45 +116,45 @@ class EditorController:
 
     def _command_key(self, key):
         if key == 27:
-            self.view.mode = "NORMAL"
-            self.view.command_buffer = ""
+            self.mode = "NORMAL"
+            self.command_buffer = ""
         elif key in (10, 13, curses.KEY_ENTER):
-            command = self.view.command_buffer
-            self.view.command_buffer = ""
+            command = self.command_buffer
+            self.command_buffer = ""
             try:
                 self._run_ex(command)
             except (OSError, ValueError, IndexError) as error:
                 self.view.set_message(str(error))
-                self.view.mode = "NORMAL"
+                self.mode = "NORMAL"
         elif key in (curses.KEY_BACKSPACE, 127, 8):
-            self.view.command_buffer = self.view.command_buffer[:-1]
+            self.command_buffer = self.command_buffer[:-1]
         elif 32 <= key <= 255:
-            self.view.command_buffer += chr(key)
+            self.command_buffer += chr(key)
 
     def _search_key(self, key):
         if key == 27:
-            self.view.mode = "NORMAL"
-            self.view.search_buffer = ""
+            self.mode = "NORMAL"
+            self.search_buffer = ""
         elif key in (10, 13, curses.KEY_ENTER):
-            needle = self.view.search_buffer.encode("latin-1")
-            forward = self.view.mode == "SEARCH_FORWARD"
+            needle = self.search_buffer.encode("latin-1")
+            forward = self.mode == "SEARCH_FORWARD"
             self.last_search = needle
             self.last_search_forward = forward
-            self.view.search_buffer = ""
+            self.search_buffer = ""
 
             if not self._execute_action("search", needle, forward, True):
                 self.view.set_message("Pattern not found")
             else:
                 self.view.set_message("")
-            self.view.mode = "NORMAL"
+            self.mode = "NORMAL"
         elif key in (curses.KEY_BACKSPACE, 127, 8):
-            self.view.search_buffer = self.view.search_buffer[:-1]
+            self.search_buffer = self.search_buffer[:-1]
         elif 32 <= key <= 255:
-            self.view.search_buffer += chr(key)
+            self.search_buffer += chr(key)
 
     def _insert_key(self, key):
         if key == 27:
-            self.view.mode = "NORMAL"
+            self.mode = "NORMAL"
             self.view.set_message("")
         elif key == curses.KEY_RIGHT:
             self._execute_action("move_horizontal", 1)
@@ -174,10 +179,10 @@ class EditorController:
 
     def _replace_key(self, key):
         if key == 27:
-            self.view.mode = "NORMAL"
+            self.mode = "NORMAL"
         elif 32 <= key <= 255:
             self._execute_action("replace_char", key)
-            self.view.mode = "NORMAL"
+            self.mode = "NORMAL"
 
     def _normal_key(self, key):
         if self.pending == "g" and key == ord("g"):
@@ -225,14 +230,14 @@ class EditorController:
             self.pending = ""
 
         if key == ord(":"):
-            self.view.mode = "COMMAND"
-            self.view.command_buffer = ""
+            self.mode = "COMMAND"
+            self.command_buffer = ""
         elif key == ord("/"):
-            self.view.mode = "SEARCH_FORWARD"
-            self.view.search_buffer = ""
+            self.mode = "SEARCH_FORWARD"
+            self.search_buffer = ""
         elif key == ord("?"):
-            self.view.mode = "SEARCH_BACKWARD"
-            self.view.search_buffer = ""
+            self.mode = "SEARCH_BACKWARD"
+            self.search_buffer = ""
         elif key in (curses.KEY_RIGHT, ord("l")):
             self._execute_action("move_horizontal", 1)
         elif key in (curses.KEY_LEFT, ord("h")):
@@ -310,11 +315,18 @@ class EditorController:
         else:
             self.pending = ""
 
+    def _input_text(self):
+        if self.mode == "COMMAND":
+            return self.command_buffer
+        if self.mode in ("SEARCH_FORWARD", "SEARCH_BACKWARD"):
+            return self.search_buffer
+        return ""
+
     def run(self):
-        while self.view.mode != "QUIT":
-            self.view.draw()
+        while self.mode != "QUIT":
+            self.view.draw(self.mode, self._input_text())
             try:
-                key = self.view.ui.read_key()
+                key = self.view.read_key()
             except KeyboardInterrupt:
                 if self.model.modified:
                     self.view.set_message(

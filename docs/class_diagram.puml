@@ -14,15 +14,31 @@ hide empty members
 
 
 package "MVC application" {
+  interface ModelObserver {
+    +on_model_changed(snapshot: EditorSnapshot)
+  }
+
+  class EditorSnapshot <<immutable>> {
+    +lines: tuple[bytes]
+    +filename: str
+    +cursor_line: int
+    +cursor_column: int
+    +modified: bool
+    +numbered: bool
+    +syntax_highlight: bool
+    +line_count()
+  }
+
   class EditorModel {
+    -_observers: list[ModelObserver]
     +filename: str
     +lines: list[ByteString]
     +cursor_line: int
     +cursor_column: int
     +preferred_column: int
     +modified: bool
-    +numbered: bool
-    +syntax_highlight: bool
+    -_numbered: bool
+    -_syntax_highlight: bool
     +trailing_newline: bool
     +line_ending: bytes
     +yank: bytes
@@ -33,8 +49,14 @@ package "MVC application" {
     -_checkpoint_data: bytes
 
     +__init__(filename)
+    +numbered()
+    +syntax_highlight()
     +current_line()
     +line_count()
+    +add_observer(observer)
+    +remove_observer(observer)
+    +snapshot()
+    -_notify_observers()
     -_state()
     -_remember()
     -_update_modified()
@@ -72,6 +94,9 @@ package "MVC application" {
     +model: EditorModel
     +view: EditorView
     +history: CommandHistory
+    +mode: str
+    +command_buffer: str
+    +search_buffer: str
     +pending: str
     +last_search: bytes
     +last_search_forward: bool
@@ -82,6 +107,7 @@ package "MVC application" {
     -_move_page(direction)
     -_insert_mode(mode)
     -_run_ex(raw)
+    -_input_text()
     +handle_key(key)
     -_command_key(key)
     -_search_key(key)
@@ -95,22 +121,22 @@ package "MVC application" {
     +TAB_WIDTH: int
     +HELP_TEXT: tuple[str]
     +ui: CursesAdapter
-    +model: EditorModel
+    +snapshot: Optional[EditorSnapshot]
     +top_line: int
-    +mode: str
     +status_message: str
-    +command_buffer: str
-    +search_buffer: str
     +guideline_column: Optional[int]
     +plain_renderer: PlainTextRenderer
     +syntax_renderer: SyntaxHighlightingDecorator
 
-    +__init__(window, model)
+    +__init__(window)
+    +on_model_changed(snapshot)
+    +read_key()
+    +page_height()
     +set_message(message)
     +toggle_guideline(column)
     -_segments(text)
     -_draw_help()
-    +draw()
+    +draw(mode, input_text)
     -_expand_tabs(text, column)
     -_display_column(text, column)
     +restore_terminal_cursor()
@@ -119,7 +145,7 @@ package "MVC application" {
 
 
 package "Command pattern" {
-  interface Command {
+  abstract class Command {
     +{abstract} execute(controller, argument)
   }
 
@@ -135,7 +161,43 @@ package "Command pattern" {
     +execute(controller, argument)
   }
 
-  class "..." as OtherCommands {
+  class OpenCommand {
+    +execute(controller, argument)
+  }
+
+  class NumberCommand {
+    +execute(controller, argument)
+  }
+
+  class ToggleNumberCommand {
+    +execute(controller, argument)
+  }
+
+  class SetLineGuideCommand {
+    +execute(controller, argument)
+  }
+
+  class SyntaxCommand {
+    +execute(controller, argument)
+  }
+
+  class HelpCommand {
+    +execute(controller, argument)
+  }
+
+  class QuitCommand {
+    +execute(controller, argument)
+  }
+
+  class ForceQuitCommand {
+    +execute(controller, argument)
+  }
+
+  class WriteQuitCommand {
+    +execute(controller, argument)
+  }
+
+  class RevertCommand {
     +execute(controller, argument)
   }
 }
@@ -231,6 +293,12 @@ package "Command history" {
 }
 
 
+package "Python abstract base classes" {
+  class ABC <<external>>
+  class Protocol <<external>>
+}
+
+
 package "Native extension" {
   class MyString <<C++ / pybind11>> {
     -len_: size_t
@@ -270,27 +338,28 @@ package "Native extension" {
 
 package "Test doubles" {
   class "View (test_commands.py)" as TestCommandsView {
-    +mode: str
     +guideline_column: int | None
     +__init__()
     +set_message(value)
     +toggle_guideline(column)
-  }
-
-  class "DummyUI (test_controller.py)" as TestControllerDummyUI {
-    +height: int
   }
 
   class "DummyView (test_controller.py)" as TestControllerDummyView {
-    +mode: str
-    +command_buffer: str
-    +search_buffer: str
     +status_message: str
     +guideline_column: int | None
-    +ui: TestControllerDummyUI
+    +page_height: int
+    +draw_calls: list[tuple]
     +__init__()
+    +draw(mode, input_text)
+    +read_key()
     +set_message(value)
     +toggle_guideline(column)
+  }
+
+  class "RecordingObserver (test_model.py)" as TestModelRecordingObserver <<test double>> {
+    +snapshots: list[EditorSnapshot]
+    +__init__()
+    +on_model_changed(snapshot)
   }
 
   class "DummyWindow (test_curses_adapter.py)" as TestAdapterDummyWindow {
@@ -316,6 +385,10 @@ package "Test doubles" {
     +keypad(enabled)
   }
 
+  class "DummyModel (test_main.py)" as TestMainDummyModel <<test double>> {
+    +add_observer(observer)
+  }
+
   class "DummyView (test_main.py)" as TestMainDummyView {
     +restore_terminal_cursor()
   }
@@ -328,16 +401,34 @@ package "Test doubles" {
 }
 
 
-' Realization: concrete command classes implement the Command contract.
-ModelActionCommand ..|> Command
-SaveCommand ..|> Command
-OtherCommands ..|> Command
+' Generalization: these abstract types use Python ABC and Protocol.
+Command --|> ABC
+ModelObserver --|> Protocol
+
+' Realization: EditorView implements the ModelObserver contract.
+EditorView ..|> ModelObserver
+
+' Generalization: concrete commands inherit the abstract Command class.
+ModelActionCommand --|> Command
+SaveCommand --|> Command
+OpenCommand --|> Command
+NumberCommand --|> Command
+ToggleNumberCommand --|> Command
+SetLineGuideCommand --|> Command
+SyntaxCommand --|> Command
+HelpCommand --|> Command
+QuitCommand --|> Command
+ForceQuitCommand --|> Command
+WriteQuitCommand --|> Command
+RevertCommand --|> Command
 
 ' Aggregation: references are supplied by another component or remain independent.
 EditorController "1" o-- "1" EditorModel : model
 EditorController "1" o-- "1" EditorView : view
 EditorController "1" o-- "1" CommandHistory : history
-EditorView "1" o-- "1" EditorModel : model
+EditorModel "1" o-- "0..*" ModelObserver : observers
+EditorView "1" -- "0..1" EditorSnapshot : latest snapshot
+ModelObserver "0..*" -- "1" EditorSnapshot : notification payload
 CursesAdapter "1" o-- "1" CursesWindow : window
 StringOperations "0..*" o-- "1" ByteString : wrapped
 SyntaxHighlightingDecorator "1" o-- "1" PlainTextRenderer : wrapped
@@ -346,7 +437,7 @@ SyntaxHighlightingDecorator "1" o-- "1" PlainTextRenderer : wrapped
 EditorModel "1" *-- "1..*" ByteString : lines
 ByteString "1" *-- "1" MyString : value (native backend)
 ByteString "1" *-- "1" Fallback : value (Python fallback)
-EditorController "1" *-- "12" Command : commands
+EditorController "1" *-- "11" Command : commands
 EditorView "1" *-- "1" CursesAdapter : ui
 EditorView "1" *-- "1" PlainTextRenderer : plain_renderer
 EditorView "1" *-- "1" SyntaxHighlightingDecorator : syntax_renderer
@@ -357,7 +448,8 @@ EditorController "1" -- "0..*" ModelActionCommand : creates per model action
 EditorModel "1" -- "0..*" StringOperations : creates for word operations
 
 ' Test doubles are isolated from the run-time object model.
-TestControllerDummyView "1" *-- "1" TestControllerDummyUI : ui
+TestModelRecordingObserver "1" *-- "0..*" EditorSnapshot : received snapshots
 TestMainDummyController "1" o-- "1" TestMainDummyView : view
+TestMainDummyModel "1" -- "1" TestMainDummyView : notifies on subscription
 
 @enduml

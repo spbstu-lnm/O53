@@ -6,18 +6,18 @@ from myvim.history import CommandHistory
 from myvim.strings import ByteString
 
 
-class DummyUI:
-    height = 24
-
-
 class DummyView:
     def __init__(self):
-        self.mode = "NORMAL"
-        self.command_buffer = ""
-        self.search_buffer = ""
         self.status_message = ""
         self.guideline_column = None
-        self.ui = DummyUI()
+        self.page_height = 22
+        self.draw_calls = []
+
+    def draw(self, mode, input_text=""):
+        self.draw_calls.append((mode, input_text))
+
+    def read_key(self):
+        return 27
 
     def set_message(self, value):
         self.status_message = value
@@ -42,7 +42,7 @@ def test_insert_mode():
         controller.handle_key(key)
     controller.handle_key(27)
     assert model.current_line.to_bytes() == b"abc"
-    assert view.mode == "NORMAL"
+    assert controller.mode == "NORMAL"
 
 
 def test_insert_mode_supports_arrows_and_page_navigation():
@@ -59,7 +59,7 @@ def test_insert_mode_supports_arrows_and_page_navigation():
     controller.handle_key(curses.KEY_UP)
     controller.handle_key(curses.KEY_DOWN)
 
-    assert view.mode == "INSERT"
+    assert controller.mode == "INSERT"
     assert (model.cursor_line, model.cursor_column) == (1, 2)
 
     controller.handle_key(ord("X"))
@@ -71,7 +71,7 @@ def test_command_write(tmp_path):
     model, view, controller = setup()
     target = tmp_path / "file.txt"
     model.insert_bytes(b"payload")
-    view.mode, view.command_buffer = "COMMAND", f"w {target}"
+    controller.mode, controller.command_buffer = "COMMAND", f"w {target}"
     controller.handle_key(10)
     assert target.read_bytes() == b"payload"
 
@@ -79,38 +79,38 @@ def test_command_write(tmp_path):
 def test_quit_refuses_modified_document():
     model, view, controller = setup()
     model.insert_bytes(b"x")
-    view.mode, view.command_buffer = "COMMAND", "q"
+    controller.mode, controller.command_buffer = "COMMAND", "q"
     controller.handle_key(10)
-    assert view.mode == "NORMAL"
+    assert controller.mode == "NORMAL"
     assert "No write" in view.status_message
 
 
 def test_set_num_and_force_quit():
     model, view, controller = setup()
-    view.mode, view.command_buffer = "COMMAND", "set num"
+    controller.mode, controller.command_buffer = "COMMAND", "set num"
     controller.handle_key(10)
     assert model.numbered
-    view.mode, view.command_buffer = "COMMAND", "q!"
+    controller.mode, controller.command_buffer = "COMMAND", "q!"
     controller.handle_key(10)
-    assert view.mode == "QUIT"
+    assert controller.mode == "QUIT"
 
 
 def test_set_line_command_toggles_and_moves_guideline():
     model, view, controller = setup()
 
-    view.mode, view.command_buffer = "COMMAND", "set line 80"
+    controller.mode, controller.command_buffer = "COMMAND", "set line 80"
     controller.handle_key(10)
     assert view.guideline_column == 80
     assert view.status_message == "Guideline enabled at column 80"
     assert (model.cursor_line, model.cursor_column) == (0, 0)
-    assert view.mode == "NORMAL"
+    assert controller.mode == "NORMAL"
 
-    view.mode, view.command_buffer = "COMMAND", "set line 100"
+    controller.mode, controller.command_buffer = "COMMAND", "set line 100"
     controller.handle_key(10)
     assert view.guideline_column == 100
     assert view.status_message == "Guideline enabled at column 100"
 
-    view.mode, view.command_buffer = "COMMAND", "set line 100"
+    controller.mode, controller.command_buffer = "COMMAND", "set line 100"
     controller.handle_key(10)
     assert view.guideline_column is None
     assert view.status_message == "Guideline disabled"
@@ -127,9 +127,9 @@ def test_set_line_command_rejects_invalid_arguments():
         "set line eighty",
         "set line 80 extra",
     ):
-        view.mode, view.command_buffer = "COMMAND", command
+        controller.mode, controller.command_buffer = "COMMAND", command
         controller.handle_key(10)
-        assert view.mode == "NORMAL"
+        assert controller.mode == "NORMAL"
         assert view.status_message.startswith("Usage: :set line col")
 
 
@@ -149,13 +149,13 @@ def test_ng_gg_dd_and_r():
     controller.handle_key(ord("r"))
     controller.handle_key(ord("X"))
     assert model.lines[0].to_bytes() == b"X"
-    assert view.mode == "NORMAL"
+    assert controller.mode == "NORMAL"
 
 
 def test_numeric_ex_command_jumps_to_line():
     model, view, controller = setup()
     model.lines = [ByteString(str(i).encode()) for i in range(1, 15)]
-    view.mode, view.command_buffer = "COMMAND", "12"
+    controller.mode, controller.command_buffer = "COMMAND", "12"
     controller.handle_key(10)
     assert model.cursor_line == 11
 
@@ -185,7 +185,46 @@ def test_insert_mode_keeps_tab_as_a_single_byte():
     controller.handle_key(ord("i"))
     controller.handle_key(9)
 
-    assert view.mode == "INSERT"
+    assert controller.mode == "INSERT"
     assert model.current_line.to_bytes() == b"\t"
     assert model.cursor_column == 1
 
+
+def test_command_input_is_owned_by_controller():
+    _, view, controller = setup()
+
+    controller.handle_key(ord(":"))
+    for character in "w result.txt":
+        controller.handle_key(ord(character))
+
+    assert controller.mode == "COMMAND"
+    assert controller.command_buffer == "w result.txt"
+    assert not hasattr(view, "command_buffer")
+    assert not hasattr(view, "search_buffer")
+
+
+def test_controller_passes_transient_input_to_view(monkeypatch):
+    _, view, controller = setup()
+    controller.mode = "COMMAND"
+    controller.command_buffer = "w result.txt"
+
+    def interrupt_input():
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(view, "read_key", interrupt_input)
+    controller.run()
+
+    assert view.draw_calls[0] == ("COMMAND", "w result.txt")
+    assert not hasattr(view, "command_buffer")
+
+
+def test_search_input_is_owned_by_controller():
+    _, view, controller = setup()
+
+    controller.handle_key(ord("/"))
+    for character in "needle":
+        controller.handle_key(ord(character))
+
+    assert controller.mode == "SEARCH_FORWARD"
+    assert controller.search_buffer == "needle"
+    assert not hasattr(view, "search_buffer")

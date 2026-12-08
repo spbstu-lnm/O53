@@ -8,7 +8,6 @@ from myvim.model import EditorModel
 
 
 class View:
-    mode = "NORMAL"
 
     def __init__(self):
         self.guideline_column = None
@@ -25,7 +24,11 @@ class View:
 
 
 def test_command_objects_and_history_singleton():
-    controller = type("Controller", (), {"model": EditorModel(), "view": View()})()
+    controller = type(
+        "Controller",
+        (),
+        {"model": EditorModel(), "view": View(), "mode": "NORMAL"},
+    )()
     ToggleNumberCommand().execute(controller)
     SyntaxCommand().execute(controller)
     assert controller.model.numbered and controller.model.syntax_highlight
@@ -41,7 +44,7 @@ def test_set_line_guide_command():
     controller = type(
         "Controller",
         (),
-        {"model": EditorModel(), "view": view},
+        {"model": EditorModel(), "view": view, "mode": "NORMAL"},
     )()
 
     command = SetLineGuideCommand()
@@ -52,3 +55,20 @@ def test_set_line_guide_command():
     command.execute(controller, "line 80")
     assert view.guideline_column is None
     assert view.message == "Guideline disabled"
+
+
+def test_navigation_commands_update_controller_mode_not_view():
+    from myvim.commands import ForceQuitCommand, HelpCommand
+
+    controller = type(
+        "Controller",
+        (),
+        {"model": EditorModel(), "view": View(), "mode": "NORMAL"},
+    )()
+
+    HelpCommand().execute(controller)
+    assert controller.mode == "HELP"
+    assert not hasattr(controller.view, "mode")
+
+    ForceQuitCommand().execute(controller)
+    assert controller.mode == "QUIT"
