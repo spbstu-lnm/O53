@@ -1,8 +1,34 @@
 """Document model for MyVim."""
 
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 from .strings import ByteString, StringOperations
+
+
+@dataclass(frozen=True)
+class EditorSnapshot:
+    """Immutable document state published to observers."""
+
+    lines: tuple[bytes, ...]
+    filename: str
+    cursor_line: int
+    cursor_column: int
+    modified: bool
+    numbered: bool
+    syntax_highlight: bool
+
+    @property
+    def line_count(self):
+        return len(self.lines)
+
+
+class ModelObserver(Protocol):
+    """Observer interface for changes to the editor document."""
+
+    def on_model_changed(self, snapshot: EditorSnapshot) -> None:
+        ...
 
 
 def _is_word_byte(value):
@@ -11,14 +37,15 @@ def _is_word_byte(value):
 
 class EditorModel:
     def __init__(self, filename=None):
+        self._observers: list[ModelObserver] = []
         self.filename = str(filename) if filename is not None else "untitled"
         self.lines = [ByteString()]
         self.cursor_line = 0
         self.cursor_column = 0
         self.preferred_column = 0
         self.modified = False
-        self.numbered = False
-        self.syntax_highlight = False
+        self._numbered = False
+        self._syntax_highlight = False
         self.trailing_newline = False
         self.line_ending = b"\n"
         self.yank = b""
@@ -32,6 +59,59 @@ class EditorModel:
             self.open(filename)
         else:
             self._capture_line_checkpoint()
+
+    @property
+    def numbered(self):
+        return self._numbered
+
+    @numbered.setter
+    def numbered(self, value):
+        value = bool(value)
+        if value != self._numbered:
+            self._numbered = value
+            self._notify_observers()
+
+    @property
+    def syntax_highlight(self):
+        return self._syntax_highlight
+
+    @syntax_highlight.setter
+    def syntax_highlight(self, value):
+        value = bool(value)
+        if value != self._syntax_highlight:
+            self._syntax_highlight = value
+            self._notify_observers()
+
+    def add_observer(self, observer: ModelObserver):
+        """Register an observer and immediately publish the current state."""
+        if observer not in self._observers:
+            self._observers.append(observer)
+            observer.on_model_changed(self.snapshot())
+
+    def remove_observer(self, observer: ModelObserver):
+        """Unregister an observer if it is currently subscribed."""
+        if observer in self._observers:
+            self._observers.remove(observer)
+
+    def snapshot(self):
+        """Return an immutable copy of the state required by the view."""
+        return EditorSnapshot(
+            lines=tuple(line.to_bytes() for line in self.lines),
+            filename=self.filename,
+            cursor_line=self.cursor_line,
+            cursor_column=self.cursor_column,
+            modified=self.modified,
+            numbered=self.numbered,
+            syntax_highlight=self.syntax_highlight,
+        )
+
+    def _notify_observers(self):
+        """Push the latest state to a stable copy of the observer list."""
+        if not self._observers:
+            return
+        snapshot = self.snapshot()
+        for observer in tuple(self._observers):
+            observer.on_model_changed(snapshot)
 
     @property
     def current_line(self):
@@ -52,6 +132,7 @@ class EditorModel:
 
     def _update_modified(self):
         self.modified = self._state() != self.saved_state
+        self._notify_observers()
 
     def _restore(self, state):
         rows, self.trailing_newline, self.line_ending = state
@@ -83,6 +164,7 @@ class EditorModel:
         self.undo_stack.clear()
         self.redo_stack.clear()
         self._capture_line_checkpoint()
+        self._notify_observers()
 
     def save(self, filename=None):
         target = filename or self.filename or "untitled"
@@ -94,6 +176,7 @@ class EditorModel:
         self.filename = str(target)
         self.saved_state = self._state()
         self.modified = False
+        self._notify_observers()
 
     def _capture_line_checkpoint(self):
         self._checkpoint_line = self.cursor_line
@@ -107,6 +190,7 @@ class EditorModel:
 
         if self.cursor_line != old_line:
             self._capture_line_checkpoint()
+        self._notify_observers()
 
     def move_horizontal(self, offset):
         self.move(self.cursor_line, self.cursor_column + offset)
@@ -121,20 +205,24 @@ class EditorModel:
 
         if self.cursor_line != old_line:
             self._capture_line_checkpoint()
+        self._notify_observers()
 
     def line_start(self):
         self.cursor_column = 0
         self.preferred_column = 0
+        self._notify_observers()
 
     def line_end(self):
         self.cursor_column = max(0, len(self.current_line) - 1)
         self.preferred_column = self.cursor_column
+        self._notify_observers()
 
     def word_end(self):
         data = self.current_line.to_bytes()
         if not data:
             self.cursor_column = 0
             self.preferred_column = 0
+            self._notify_observers()
             return
 
         index = min(self.cursor_column, len(data) - 1)
@@ -146,6 +234,7 @@ class EditorModel:
             if index != end - 1:
                 self.cursor_column = end - 1
                 self.preferred_column = self.cursor_column
+                self._notify_observers()
                 return
             index = end
 
@@ -155,6 +244,7 @@ class EditorModel:
         if index == len(data):
             self.cursor_column = len(data) - 1
             self.preferred_column = self.cursor_column
+            self._notify_observers()
             return
 
         end = index
@@ -163,12 +253,14 @@ class EditorModel:
 
         self.cursor_column = end - 1
         self.preferred_column = self.cursor_column
+        self._notify_observers()
 
     def word_start(self):
         data = self.current_line.to_bytes()
         if not data:
             self.cursor_column = 0
             self.preferred_column = 0
+            self._notify_observers()
             return
 
         index = min(self.cursor_column, len(data) - 1)
@@ -180,6 +272,7 @@ class EditorModel:
             if start != index:
                 self.cursor_column = start
                 self.preferred_column = start
+                self._notify_observers()
                 return
             index = start - 1
         else:
@@ -191,6 +284,7 @@ class EditorModel:
         if index < 0:
             self.cursor_column = 0
             self.preferred_column = 0
+            self._notify_observers()
             return
 
         while index > 0 and _is_word_byte(data[index - 1]):
@@ -198,6 +292,7 @@ class EditorModel:
 
         self.cursor_column = index
         self.preferred_column = index
+        self._notify_observers()
 
     def insert_bytes(self, value):
         if not value:
