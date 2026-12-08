@@ -84,25 +84,25 @@ class SyntaxCommand(Command):
 
 class HelpCommand(Command):
     def execute(self, controller, argument=""):
-        controller.view.mode = "HELP"
+        controller.mode = "HELP"
 
 
 class QuitCommand(Command):
     def execute(self, controller, argument=""):
         if controller.model.modified:
             raise ValueError("No write since last change (use :q!)")
-        controller.view.mode = "QUIT"
+        controller.mode = "QUIT"
 
 
 class ForceQuitCommand(Command):
     def execute(self, controller, argument=""):
-        controller.view.mode = "QUIT"
+        controller.mode = "QUIT"
 
 
 class WriteQuitCommand(Command):
     def execute(self, controller, argument=""):
         controller.model.save()
-        controller.view.mode = "QUIT"
+        controller.mode = "QUIT"
 
 
 class RevertCommand(Command):
