@@ -6,10 +6,6 @@ from myvim.history import CommandHistory
 from myvim.strings import ByteString
 
 
-class DummyUI:
-    height = 24
-
-
 class DummyView:
     def __init__(self):
         self.status_message = ""
