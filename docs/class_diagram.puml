@@ -24,8 +24,8 @@ package "MVC application" {
     +cursor_line: int
     +cursor_column: int
     +modified: bool
-    -_numbered: bool
-    -_syntax_highlight: bool
+    +numbered: bool
+    +syntax_highlight: bool
     +line_count()
   }
 
@@ -37,8 +37,8 @@ package "MVC application" {
     +cursor_column: int
     +preferred_column: int
     +modified: bool
-    +numbered: bool
-    +syntax_highlight: bool
+    -_numbered: bool
+    -_syntax_highlight: bool
     +trailing_newline: bool
     +line_ending: bytes
     +yank: bytes
@@ -107,6 +107,7 @@ package "MVC application" {
     -_move_page(direction)
     -_insert_mode(mode)
     -_run_ex(raw)
+    -_input_text()
     +handle_key(key)
     -_command_key(key)
     -_search_key(key)
@@ -160,7 +161,43 @@ package "Command pattern" {
     +execute(controller, argument)
   }
 
-  class "..." as OtherCommands {
+  class OpenCommand {
+    +execute(controller, argument)
+  }
+
+  class NumberCommand {
+    +execute(controller, argument)
+  }
+
+  class ToggleNumberCommand {
+    +execute(controller, argument)
+  }
+
+  class SetLineGuideCommand {
+    +execute(controller, argument)
+  }
+
+  class SyntaxCommand {
+    +execute(controller, argument)
+  }
+
+  class HelpCommand {
+    +execute(controller, argument)
+  }
+
+  class QuitCommand {
+    +execute(controller, argument)
+  }
+
+  class ForceQuitCommand {
+    +execute(controller, argument)
+  }
+
+  class WriteQuitCommand {
+    +execute(controller, argument)
+  }
+
+  class RevertCommand {
     +execute(controller, argument)
   }
 }
@@ -361,7 +398,16 @@ EditorView ..|> ModelObserver
 ' Realization: concrete command classes implement the Command contract.
 ModelActionCommand ..|> Command
 SaveCommand ..|> Command
-OtherCommands ..|> Command
+OpenCommand ..|> Command
+NumberCommand ..|> Command
+ToggleNumberCommand ..|> Command
+SetLineGuideCommand ..|> Command
+SyntaxCommand ..|> Command
+HelpCommand ..|> Command
+QuitCommand ..|> Command
+ForceQuitCommand ..|> Command
+WriteQuitCommand ..|> Command
+RevertCommand ..|> Command
 
 ' Aggregation: references are supplied by another component or remain independent.
 EditorController "1" o-- "1" EditorModel : model
@@ -377,7 +423,7 @@ SyntaxHighlightingDecorator "1" o-- "1" PlainTextRenderer : wrapped
 EditorModel "1" *-- "1..*" ByteString : lines
 ByteString "1" *-- "1" MyString : value (native backend)
 ByteString "1" *-- "1" Fallback : value (Python fallback)
-EditorController "1" *-- "12" Command : commands
+EditorController "1" *-- "11" Command : commands
 EditorView "1" *-- "1" CursesAdapter : ui
 EditorView "1" *-- "1" PlainTextRenderer : plain_renderer
 EditorView "1" *-- "1" SyntaxHighlightingDecorator : syntax_renderer
