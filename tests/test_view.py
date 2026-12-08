@@ -8,18 +8,6 @@ from myvim.view import (
 )
 
 
-def test_plain_renderer_keeps_text_unchanged():
-    renderer = PlainTextRenderer()
-    assert renderer.render("line") == [("line", 0)]
-
-
-def test_syntax_decorator_splits_keyword_and_plain_text():
-    renderer = SyntaxHighlightingDecorator(PlainTextRenderer())
-    parts = renderer.render("return value")
-    assert parts[0][0] == "return"
-    assert parts[1] == (" value", 0)
-
-
 class DummyWindow:
     def __init__(self):
         self.writes = []
@@ -45,8 +33,27 @@ class DummyWindow:
         pass
 
 
+def make_view(model, window=None):
+    view = EditorView(window or DummyWindow())
+    model.add_observer(view)
+    return view
+
+
+def test_plain_renderer_keeps_text_unchanged():
+    renderer = PlainTextRenderer()
+    assert renderer.render("line") == [("line", 0)]
+
+
+def test_syntax_decorator_splits_keyword_and_plain_text():
+    renderer = SyntaxHighlightingDecorator(PlainTextRenderer())
+    parts = renderer.render("return value")
+    assert parts[0][0] == "return"
+    assert parts[1] == (" value", 0)
+
+
 def test_view_switches_cursor_shape_between_normal_and_insert(monkeypatch):
-    view = EditorView(DummyWindow(), EditorModel())
+    model = EditorModel()
+    view = make_view(model)
     events = []
     monkeypatch.setattr(
         view.ui,
@@ -55,11 +62,10 @@ def test_view_switches_cursor_shape_between_normal_and_insert(monkeypatch):
     )
     monkeypatch.setattr(view.ui, "refresh", lambda: events.append("refresh"))
 
-    view.draw()
+    view.draw("NORMAL")
     assert events[-2:] == ["refresh", ("style", "block", True)]
 
-    view.mode = "INSERT"
-    view.draw()
+    view.draw("INSERT")
     assert events[-2:] == ["refresh", ("style", "line", True)]
 
 
@@ -76,12 +82,11 @@ def test_cursor_position_accounts_for_tabs_in_insert_mode(monkeypatch):
     model.insert_bytes(b"a\tb")
     model.move(0, 2)
 
-    view = EditorView(window, model)
-    view.mode = "INSERT"
+    view = make_view(model, window)
     monkeypatch.setattr(view.ui, "show_cursor", lambda visible: None)
     monkeypatch.setattr(view.ui, "set_cursor_style", lambda shape, blink=True: None)
 
-    view.draw()
+    view.draw("INSERT")
 
     assert (0, 0, "a       b", 0) in window.writes
     assert model.current_line.to_bytes() == b"a\tb"
@@ -95,12 +100,11 @@ def test_cursor_position_accounts_for_tabs_after_number_gutter(monkeypatch):
     model.insert_bytes(b"a\tb")
     model.move(0, 2)
 
-    view = EditorView(window, model)
-    view.mode = "INSERT"
+    view = make_view(model, window)
     monkeypatch.setattr(view.ui, "show_cursor", lambda visible: None)
     monkeypatch.setattr(view.ui, "set_cursor_style", lambda shape, blink=True: None)
 
-    view.draw()
+    view.draw("INSERT")
 
     assert window.moves[-1] == (0, 14)
 
@@ -110,8 +114,7 @@ def test_help_mode_uses_a_separate_screen(monkeypatch):
     model = EditorModel()
     model.insert_bytes(b"file contents")
 
-    view = EditorView(window, model)
-    view.mode = "HELP"
+    view = make_view(model, window)
     cursor_visibility = []
     monkeypatch.setattr(
         view.ui,
@@ -119,7 +122,7 @@ def test_help_mode_uses_a_separate_screen(monkeypatch):
         lambda visible: cursor_visibility.append(visible),
     )
 
-    view.draw()
+    view.draw("HELP")
 
     rendered_lines = [text for _, _, text, _ in window.writes]
     assert rendered_lines == list(EditorView.HELP_TEXT)
@@ -128,17 +131,50 @@ def test_help_mode_uses_a_separate_screen(monkeypatch):
     assert window.moves == []
 
 
+def test_view_receives_model_updates_without_querying_model(monkeypatch):
+    window = DummyWindow()
+    model = EditorModel()
+    view = make_view(model, window)
+    monkeypatch.setattr(view.ui, "show_cursor", lambda visible: None)
+    monkeypatch.setattr(view.ui, "set_cursor_style", lambda shape, blink=True: None)
+
+    assert view.snapshot.lines == (b"",)
+    model.insert_bytes(b"observer update")
+    assert view.snapshot.lines == (b"observer update",)
+    assert not hasattr(view, "model")
+
+    view.draw("NORMAL")
+    assert any("observer update" in text for _, _, text, _ in window.writes)
+
+
+def test_view_does_not_store_controller_mode_or_input(monkeypatch):
+    model = EditorModel()
+    view = make_view(model)
+    monkeypatch.setattr(view.ui, "show_cursor", lambda visible: None)
+    monkeypatch.setattr(view.ui, "set_cursor_style", lambda shape, blink=True: None)
+
+    view.draw("COMMAND", "w output.txt")
+
+    assert not hasattr(view, "mode")
+    assert not hasattr(view, "command_buffer")
+    assert not hasattr(view, "search_buffer")
+    assert any(
+        text.startswith(":w output.txt")
+        for _, _, text, _ in view.ui.window.writes
+    )
+
+
 def test_guideline_is_drawn_at_one_based_text_column(monkeypatch):
     window = DummyWindow()
     model = EditorModel()
     model.insert_bytes(b"line contents")
 
-    view = EditorView(window, model)
+    view = make_view(model, window)
     view.toggle_guideline(80)
     monkeypatch.setattr(view.ui, "show_cursor", lambda visible: None)
     monkeypatch.setattr(view.ui, "set_cursor_style", lambda shape, blink=True: None)
 
-    view.draw()
+    view.draw("NORMAL")
 
     assert window.highlights == [
         (row, 79, 1, curses.A_REVERSE)
@@ -151,12 +187,12 @@ def test_guideline_accounts_for_line_number_gutter(monkeypatch):
     model = EditorModel()
     model.numbered = True
 
-    view = EditorView(window, model)
+    view = make_view(model, window)
     view.toggle_guideline(4)
     monkeypatch.setattr(view.ui, "show_cursor", lambda visible: None)
     monkeypatch.setattr(view.ui, "set_cursor_style", lambda shape, blink=True: None)
 
-    view.draw()
+    view.draw("NORMAL")
 
     assert window.highlights == [
         (row, 9, 1, curses.A_REVERSE)
