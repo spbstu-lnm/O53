@@ -167,3 +167,60 @@ def test_undo_line_checkpoint_survives_backspace():
     model.backspace()
     model.undo_line()
     assert model.current_line.to_bytes() == b"original"
+
+
+class RecordingObserver:
+    def __init__(self):
+        self.snapshots = []
+
+    def on_model_changed(self, snapshot):
+        self.snapshots.append(snapshot)
+
+
+def test_model_publishes_initial_and_updated_snapshots():
+    model = EditorModel()
+    observer = RecordingObserver()
+
+    model.add_observer(observer)
+    assert len(observer.snapshots) == 1
+    assert observer.snapshots[-1].lines == (b"",)
+
+    model.insert_bytes(b"hello")
+    snapshot = observer.snapshots[-1]
+    assert snapshot.lines == (b"hello",)
+    assert snapshot.cursor_column == 5
+    assert snapshot.modified
+
+
+def test_model_notifies_observers_when_display_options_change():
+    model = EditorModel()
+    observer = RecordingObserver()
+    model.add_observer(observer)
+
+    model.numbered = True
+    assert observer.snapshots[-1].numbered
+
+    model.syntax_highlight = True
+    assert observer.snapshots[-1].syntax_highlight
+
+
+def test_model_can_unregister_observers():
+    model = EditorModel()
+    observer = RecordingObserver()
+    model.add_observer(observer)
+    model.remove_observer(observer)
+
+    model.insert_bytes(b"after detach")
+
+    assert len(observer.snapshots) == 1
+
+
+def test_observer_snapshots_are_immutable():
+    from dataclasses import FrozenInstanceError
+
+    model = EditorModel()
+    observer = RecordingObserver()
+    model.add_observer(observer)
+
+    with pytest.raises(FrozenInstanceError):
+        observer.snapshots[0].cursor_line = 5
