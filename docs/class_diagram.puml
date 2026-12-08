@@ -293,6 +293,12 @@ package "Command history" {
 }
 
 
+package "Python abstract base classes" {
+  class ABC <<external>>
+  class Protocol <<external>>
+}
+
+
 package "Native extension" {
   class MyString <<C++ / pybind11>> {
     -len_: size_t
@@ -390,6 +396,10 @@ package "Test doubles" {
   }
 }
 
+
+' Generalization: these abstract types use Python ABC and Protocol.
+Command --|> ABC
+ModelObserver --|> Protocol
 
 ' Realization: EditorView implements the ModelObserver contract.
 EditorView ..|> ModelObserver
