@@ -26,6 +26,9 @@ def test_terminal_cursor_is_restored_after_curses_wrapper(monkeypatch):
             assert enabled
 
     class DummyView:
+        def on_model_changed(self, snapshot):
+            events.append("subscribe")
+
         def restore_terminal_cursor(self):
             events.append("restore")
 
@@ -36,8 +39,12 @@ def test_terminal_cursor_is_restored_after_curses_wrapper(monkeypatch):
         def run(self):
             events.append("editor")
 
-    monkeypatch.setattr(app, "EditorModel", lambda filename: object())
-    monkeypatch.setattr(app, "EditorView", lambda window, model: DummyView())
+    class DummyModel:
+        def add_observer(self, observer):
+            observer.on_model_changed(object())
+
+    monkeypatch.setattr(app, "EditorModel", lambda filename: DummyModel())
+    monkeypatch.setattr(app, "EditorView", lambda window: DummyView())
     monkeypatch.setattr(app, "EditorController", DummyController)
 
     def fake_wrapper(callback):
@@ -49,4 +56,4 @@ def test_terminal_cursor_is_restored_after_curses_wrapper(monkeypatch):
 
     app.main()
 
-    assert events == ["editor", "endwin", "restore"]
+    assert events == ["subscribe", "editor", "endwin", "restore"]
