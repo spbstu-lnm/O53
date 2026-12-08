@@ -203,14 +203,18 @@ def test_command_input_is_owned_by_controller():
     assert not hasattr(view, "search_buffer")
 
 
-def test_controller_passes_transient_input_to_view():
+def test_controller_passes_transient_input_to_view(monkeypatch):
     _, view, controller = setup()
     controller.mode = "COMMAND"
     controller.command_buffer = "w result.txt"
 
-    view.draw(controller.mode, controller._input_text())
+    def interrupt_input():
+        raise KeyboardInterrupt
 
-    assert view.draw_calls[-1] == ("COMMAND", "w result.txt")
+    monkeypatch.setattr(view, "read_key", interrupt_input)
+    controller.run()
+
+    assert view.draw_calls[0] == ("COMMAND", "w result.txt")
     assert not hasattr(view, "command_buffer")
 
 
