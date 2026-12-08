@@ -3,9 +3,12 @@
 A Vim-like terminal text editor for OOP Laboratory Work 3. The application
 follows the Model-View-Controller (MVC) architecture:
 
-- EditorModel stores and edits document data.
-- EditorController translates keyboard input into model operations and commands.
-- EditorView renders the document and status line through the curses adapter.
+- EditorModel stores and edits document data and publishes immutable EditorSnapshot
+  updates to registered ModelObserver instances.
+- EditorView implements ModelObserver, retains the latest snapshot, and renders it
+  through the curses adapter. It does not keep a reference to EditorModel.
+- EditorController owns the active mode and command/search input buffers. It passes
+  the current input text to the view only as a transient draw argument.
 
 ## Requirements
 
@@ -92,10 +95,13 @@ direction. Press Esc to cancel search input.
 
 ## Architecture and design patterns
 
-The project uses MVC, an Adapter (CursesAdapter) around curses, Command
-objects for ex commands and normal-mode model actions, Decorators for
-additional string operations and syntax highlighting, and a Singleton
-(CommandHistory) for command history.
+The project uses MVC with Observer notifications between the Model and
+View: EditorModel pushes immutable EditorSnapshot objects to observers, and
+EditorView implements ModelObserver. The Controller alone owns modes and
+command/search input buffers. The project also uses an Adapter (CursesAdapter)
+around curses, Command objects for ex commands and normal-mode model actions,
+Decorators for additional string operations and syntax highlighting, and a
+Singleton (CommandHistory) for command history.
 
 The class diagram is in docs/class_diagram.puml.
 
