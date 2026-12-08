@@ -145,7 +145,7 @@ package "MVC application" {
 
 
 package "Command pattern" {
-  interface Command {
+  abstract class Command {
     +{abstract} execute(controller, argument)
   }
 
@@ -394,19 +394,19 @@ package "Test doubles" {
 ' Realization: EditorView implements the ModelObserver contract.
 EditorView ..|> ModelObserver
 
-' Realization: concrete command classes implement the Command contract.
-ModelActionCommand ..|> Command
-SaveCommand ..|> Command
-OpenCommand ..|> Command
-NumberCommand ..|> Command
-ToggleNumberCommand ..|> Command
-SetLineGuideCommand ..|> Command
-SyntaxCommand ..|> Command
-HelpCommand ..|> Command
-QuitCommand ..|> Command
-ForceQuitCommand ..|> Command
-WriteQuitCommand ..|> Command
-RevertCommand ..|> Command
+' Generalization: concrete commands inherit the abstract Command class.
+ModelActionCommand --|> Command
+SaveCommand --|> Command
+OpenCommand --|> Command
+NumberCommand --|> Command
+ToggleNumberCommand --|> Command
+SetLineGuideCommand --|> Command
+SyntaxCommand --|> Command
+HelpCommand --|> Command
+QuitCommand --|> Command
+ForceQuitCommand --|> Command
+WriteQuitCommand --|> Command
+RevertCommand --|> Command
 
 ' Aggregation: references are supplied by another component or remain independent.
 EditorController "1" o-- "1" EditorModel : model
