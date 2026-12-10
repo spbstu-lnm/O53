@@ -26,7 +26,7 @@ class ModelActionCommand(Command):
 class SaveCommand(Command):
     def execute(self, controller, argument=""):
         controller.model.save(argument or None)
-        controller.view.set_message(f'"{controller.model.filename}" written')
+        controller.set_message(f'"{controller.model.filename}" written')
 
 
 class OpenCommand(Command):
@@ -34,7 +34,7 @@ class OpenCommand(Command):
         if not argument:
             raise ValueError("Usage: :o filename")
         controller.model.open(argument)
-        controller.view.set_message(f'"{argument}" opened')
+        controller.set_message(f'"{argument}" opened')
 
 
 class NumberCommand(Command):
@@ -48,7 +48,7 @@ class ToggleNumberCommand(Command):
     def execute(self, controller, argument=""):
         controller.model.numbered = not controller.model.numbered
         state = "enabled" if controller.model.numbered else "disabled"
-        controller.view.set_message(f"Line numbering {state}")
+        controller.set_message(f"Line numbering {state}")
 
 
 class SetLineGuideCommand(Command):
@@ -67,19 +67,13 @@ class SetLineGuideCommand(Command):
         if column < 1:
             raise ValueError("Usage: :set line col (col must be positive)")
 
-        enabled = controller.view.toggle_guideline(column)
-        if enabled:
-            controller.view.set_message(
-                f"Guideline enabled at column {column}"
-            )
-        else:
-            controller.view.set_message("Guideline disabled")
+        controller.toggle_guideline(column)
 
 
 class SyntaxCommand(Command):
     def execute(self, controller, argument=""):
         controller.model.syntax_highlight = True
-        controller.view.set_message("Syntax highlighting enabled")
+        controller.set_message("Syntax highlighting enabled")
 
 
 class HelpCommand(Command):
@@ -108,4 +102,4 @@ class WriteQuitCommand(Command):
 class RevertCommand(Command):
     def execute(self, controller, argument=""):
         controller.model.revert()
-        controller.view.set_message("Changes discarded")
+        controller.set_message("Changes discarded")
