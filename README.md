@@ -7,8 +7,13 @@ follows the Model-View-Controller (MVC) architecture:
   updates to registered ModelObserver instances.
 - EditorView implements ModelObserver, retains the latest snapshot, and renders it
   through the curses adapter. It does not keep a reference to EditorModel.
-- EditorController owns the active mode and command/search input buffers. It passes
-  the current input text to the view only as a transient draw argument.
+- EditorController owns the active mode, command/search input buffers, status
+  message, and guideline setting. It receives normalized key events through
+  `KeyInput` and uses `PageMetrics` for page navigation.
+- EditorView receives model snapshots through Observer and only renders. It has
+  no keyboard-reading methods and does not store controller presentation state.
+- Terminal input, viewport metrics, and output are separate adapters:
+  `CursesKeyInput`, `CursesPageMetrics`, and `CursesOutputAdapter`.
 
 ## Requirements
 
@@ -97,11 +102,13 @@ direction. Press Esc to cancel search input.
 
 The project uses MVC with Observer notifications between the Model and
 View: EditorModel pushes immutable EditorSnapshot objects to observers, and
-EditorView implements ModelObserver. The Controller alone owns modes and
-command/search input buffers. The project also uses an Adapter (CursesAdapter)
-around curses, Command objects for ex commands and normal-mode model actions,
-Decorators for additional string operations and syntax highlighting, and a
-Singleton (CommandHistory) for command history.
+EditorView implements ModelObserver. The Controller owns interaction state
+and consumes platform-independent Key events from KeyInput. Page navigation
+uses a separate PageMetrics interface. CursesKeyInput normalizes curses key
+codes, CursesPageMetrics reports the usable viewport height, and
+CursesOutputAdapter maps toolkit-independent display styles to curses output.
+The project also uses Command objects, Decorators, and the Singleton
+(CommandHistory).
 
 The class diagram is in docs/class_diagram.puml.
 
