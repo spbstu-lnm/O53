@@ -1,5 +1,3 @@
-import pytest
-
 from myvim.controller import EditorController
 from myvim.history import CommandHistory
 from myvim.input_adapter import Key
