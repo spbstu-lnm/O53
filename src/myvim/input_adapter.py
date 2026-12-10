@@ -1,40 +1,8 @@
 """Terminal input and viewport metrics abstractions."""
 
-from enum import Enum, auto
-from typing import Protocol
-
 import curses
 
-
-class Key(Enum):
-    """Platform-independent special keys returned by input adapters."""
-
-    ESCAPE = auto()
-    ENTER = auto()
-    BACKSPACE = auto()
-    LEFT = auto()
-    RIGHT = auto()
-    UP = auto()
-    DOWN = auto()
-    PAGE_UP = auto()
-    PAGE_DOWN = auto()
-
-
-class KeyInput(Protocol):
-    """Source of normalized keyboard events."""
-
-    def read_key(self) -> int | Key:
-        ...
-
-
-class PageMetrics(Protocol):
-    """Viewport information used for page navigation."""
-
-    @property
-    def page_height(self) -> int:
-        ...
-
-
+from .input_port import Key
 class CursesKeyInput:
     """Translate curses key codes into application-level key events."""
 
