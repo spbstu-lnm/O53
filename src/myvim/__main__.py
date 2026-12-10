@@ -5,6 +5,8 @@ import curses
 
 from .controller import EditorController
 from .model import EditorModel
+from .input_adapter import CursesKeyInput, CursesPageMetrics
+from .output_adapter import CursesOutputAdapter
 from .view import EditorView
 
 
@@ -30,9 +32,18 @@ def main():
         nonlocal editor_view
         stdscr.keypad(True)
         model = EditorModel(args.file)
-        editor_view = EditorView(stdscr)
+        output = CursesOutputAdapter(stdscr)
+        editor_view = EditorView(output)
+        key_input = CursesKeyInput(stdscr)
+        page_metrics = CursesPageMetrics(stdscr)
         model.add_observer(editor_view)
-        EditorController(model, editor_view).run()
+        controller = EditorController(
+            model,
+            editor_view,
+            key_input,
+            page_metrics,
+        )
+        controller.run()
 
     try:
         curses.wrapper(run)

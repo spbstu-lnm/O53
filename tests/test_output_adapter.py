@@ -1,7 +1,7 @@
 import curses
 import os
 
-from myvim.curses_adapter import CursesAdapter
+from myvim.output_adapter import CursesOutputAdapter
 
 
 class DummyWindow:
@@ -20,7 +20,7 @@ def test_cursor_style_switches_between_blinking_block_and_line(monkeypatch):
     monkeypatch.setattr(curses, "tigetstr", lambda name: b"style" if name == "Ss" else b"reset")
     monkeypatch.setattr(curses, "tparm", lambda capability, style: bytes([style]))
 
-    adapter = CursesAdapter(DummyWindow())
+    adapter = CursesOutputAdapter(DummyWindow())
     adapter._terminal_fd = 17
 
     def write_immediately(fd, sequence):
@@ -45,7 +45,7 @@ def test_cursor_style_uses_decscrusr_fallback_for_xterm(monkeypatch):
     monkeypatch.setenv("TERM", "xterm-256color")
     monkeypatch.setattr(curses, "tigetstr", lambda name: None)
 
-    adapter = CursesAdapter(DummyWindow())
+    adapter = CursesOutputAdapter(DummyWindow())
     adapter._terminal_fd = 17
 
     def write_immediately(fd, sequence):
@@ -62,8 +62,18 @@ def test_cursor_style_uses_decscrusr_fallback_for_xterm(monkeypatch):
 
 def test_highlight_changes_cell_attributes_without_replacing_text():
     window = DummyWindow()
-    adapter = CursesAdapter(window)
+    adapter = CursesOutputAdapter(window)
 
     adapter.highlight(3, 79)
 
     assert window.highlights == [(3, 79, 1, curses.A_REVERSE)]
+
+
+
+def test_output_adapter_does_not_read_keyboard_input():
+    adapter = CursesOutputAdapter(DummyWindow())
+
+    assert not hasattr(adapter, "read_key")
+
+
+

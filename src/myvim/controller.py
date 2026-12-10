@@ -1,7 +1,5 @@
 """Controller translates keys to model actions and command objects."""
 
-import curses
-
 from .commands import (
     ForceQuitCommand,
     HelpCommand,
@@ -17,16 +15,28 @@ from .commands import (
     WriteQuitCommand,
 )
 from .history import CommandHistory
+from .input_port import Key, KeyInput, PageMetrics
+from .view_port import EditorDisplay
 
 
 class EditorController:
-    def __init__(self, model, view):
+    def __init__(
+        self,
+        model,
+        view: EditorDisplay,
+        key_input: KeyInput,
+        page_metrics: PageMetrics,
+    ):
         self.model = model
         self.view = view
+        self.key_input = key_input
+        self.page_metrics = page_metrics
         self.history = CommandHistory()
         self.mode = "NORMAL"
         self.command_buffer = ""
         self.search_buffer = ""
+        self.status_message = ""
+        self.guideline_column = None
         self.pending = ""
         self.last_search = b""
         self.last_search_forward = True
@@ -51,15 +61,29 @@ class EditorController:
         self.history.add(command)
         return result
 
+    def set_message(self, message):
+        self.status_message = message
+
+    def toggle_guideline(self, column):
+        """Toggle the vertical guideline at a one-based text column."""
+        if self.guideline_column == column:
+            self.guideline_column = None
+            self.set_message("Guideline disabled")
+            return False
+
+        self.guideline_column = column
+        self.set_message(f"Guideline enabled at column {column}")
+        return True
+
     def _move_page(self, direction):
         self._execute_action(
             "move_vertical",
-            direction * self.view.page_height,
+            direction * self.page_metrics.page_height,
         )
 
     def _insert_mode(self, mode="INSERT"):
         self.mode = mode
-        self.view.set_message(f"-- {mode} --")
+        self.set_message(f"-- {mode} --")
 
     def _run_ex(self, raw):
         command = raw.strip()
@@ -101,7 +125,7 @@ class EditorController:
         if mode == "QUIT":
             return
         if mode == "HELP":
-            if key in (27, ord("q")):
+            if key in (Key.ESCAPE, ord("q")):
                 self.mode = "NORMAL"
         elif mode == "COMMAND":
             self._command_key(key)
@@ -115,27 +139,27 @@ class EditorController:
             self._normal_key(key)
 
     def _command_key(self, key):
-        if key == 27:
+        if key is Key.ESCAPE:
             self.mode = "NORMAL"
             self.command_buffer = ""
-        elif key in (10, 13, curses.KEY_ENTER):
+        elif key is Key.ENTER:
             command = self.command_buffer
             self.command_buffer = ""
             try:
                 self._run_ex(command)
             except (OSError, ValueError, IndexError) as error:
-                self.view.set_message(str(error))
+                self.set_message(str(error))
                 self.mode = "NORMAL"
-        elif key in (curses.KEY_BACKSPACE, 127, 8):
+        elif key is Key.BACKSPACE:
             self.command_buffer = self.command_buffer[:-1]
-        elif 32 <= key <= 255:
+        elif isinstance(key, int) and 32 <= key <= 255:
             self.command_buffer += chr(key)
 
     def _search_key(self, key):
-        if key == 27:
+        if key is Key.ESCAPE:
             self.mode = "NORMAL"
             self.search_buffer = ""
-        elif key in (10, 13, curses.KEY_ENTER):
+        elif key is Key.ENTER:
             needle = self.search_buffer.encode("latin-1")
             forward = self.mode == "SEARCH_FORWARD"
             self.last_search = needle
@@ -143,44 +167,44 @@ class EditorController:
             self.search_buffer = ""
 
             if not self._execute_action("search", needle, forward, True):
-                self.view.set_message("Pattern not found")
+                self.set_message("Pattern not found")
             else:
-                self.view.set_message("")
+                self.set_message("")
             self.mode = "NORMAL"
-        elif key in (curses.KEY_BACKSPACE, 127, 8):
+        elif key is Key.BACKSPACE:
             self.search_buffer = self.search_buffer[:-1]
-        elif 32 <= key <= 255:
+        elif isinstance(key, int) and 32 <= key <= 255:
             self.search_buffer += chr(key)
 
     def _insert_key(self, key):
-        if key == 27:
+        if key is Key.ESCAPE:
             self.mode = "NORMAL"
-            self.view.set_message("")
-        elif key == curses.KEY_RIGHT:
+            self.set_message("")
+        elif key is Key.RIGHT:
             self._execute_action("move_horizontal", 1)
-        elif key == curses.KEY_LEFT:
+        elif key is Key.LEFT:
             self._execute_action("move_horizontal", -1)
-        elif key == curses.KEY_UP:
+        elif key is Key.UP:
             self._execute_action("move_vertical", -1)
-        elif key == curses.KEY_DOWN:
+        elif key is Key.DOWN:
             self._execute_action("move_vertical", 1)
-        elif key == curses.KEY_PPAGE:
+        elif key is Key.PAGE_UP:
             self._move_page(-1)
-        elif key == curses.KEY_NPAGE:
+        elif key is Key.PAGE_DOWN:
             self._move_page(1)
-        elif key in (curses.KEY_BACKSPACE, 127, 8):
+        elif key is Key.BACKSPACE:
             self._execute_action("backspace")
-        elif key in (10, 13, curses.KEY_ENTER):
+        elif key is Key.ENTER:
             self._execute_action("insert_newline")
         elif key == 9:
             self._execute_action("insert_bytes", b"\t")
-        elif 32 <= key <= 255:
+        elif isinstance(key, int) and 32 <= key <= 255:
             self._execute_action("insert_bytes", bytes([key]))
 
     def _replace_key(self, key):
-        if key == 27:
+        if key is Key.ESCAPE:
             self.mode = "NORMAL"
-        elif 32 <= key <= 255:
+        elif isinstance(key, int) and 32 <= key <= 255:
             self._execute_action("replace_char", key)
             self.mode = "NORMAL"
 
@@ -219,7 +243,7 @@ class EditorController:
                 self._execute_action("move", int(self.pending) - 1, 0)
                 self.pending = ""
                 return
-            if ord("0") <= key <= ord("9"):
+            if isinstance(key, int) and ord("0") <= key <= ord("9"):
                 self.pending += chr(key)
                 return
             self.pending = ""
@@ -238,13 +262,13 @@ class EditorController:
         elif key == ord("?"):
             self.mode = "SEARCH_BACKWARD"
             self.search_buffer = ""
-        elif key in (curses.KEY_RIGHT, ord("l")):
+        elif key is Key.RIGHT or key == ord("l"):
             self._execute_action("move_horizontal", 1)
-        elif key in (curses.KEY_LEFT, ord("h")):
+        elif key is Key.LEFT or key == ord("h"):
             self._execute_action("move_horizontal", -1)
-        elif key in (curses.KEY_UP, ord("k")):
+        elif key is Key.UP or key == ord("k"):
             self._execute_action("move_vertical", -1)
-        elif key in (curses.KEY_DOWN, ord("j")):
+        elif key is Key.DOWN or key == ord("j"):
             self._execute_action("move_vertical", 1)
         elif key in (ord("0"), ord("^")):
             self._execute_action("line_start")
@@ -293,7 +317,7 @@ class EditorController:
                 self.last_search_forward,
                 False,
             ):
-                self.view.set_message("Pattern not found")
+                self.set_message("Pattern not found")
         elif key == ord("N") and self.last_search:
             if not self._execute_action(
                 "search",
@@ -301,16 +325,16 @@ class EditorController:
                 not self.last_search_forward,
                 False,
             ):
-                self.view.set_message("Pattern not found")
-        elif key == curses.KEY_PPAGE:
+                self.set_message("Pattern not found")
+        elif key is Key.PAGE_UP:
             self._move_page(-1)
-        elif key == curses.KEY_NPAGE:
+        elif key is Key.PAGE_DOWN:
             self._move_page(1)
         elif key == ord("g"):
             self.pending = "g"
         elif key == ord("G"):
             self._execute_action("move", self.model.line_count - 1, 0)
-        elif ord("1") <= key <= ord("9"):
+        elif isinstance(key, int) and ord("1") <= key <= ord("9"):
             self.pending = chr(key)
         else:
             self.pending = ""
@@ -324,12 +348,17 @@ class EditorController:
 
     def run(self):
         while self.mode != "QUIT":
-            self.view.draw(self.mode, self._input_text())
+            self.view.draw(
+                self.mode,
+                self._input_text(),
+                self.status_message,
+                self.guideline_column,
+            )
             try:
-                key = self.view.read_key()
+                key = self.key_input.read_key()
             except KeyboardInterrupt:
                 if self.model.modified:
-                    self.view.set_message(
+                    self.set_message(
                         "Unsaved changes: use :q! to discard"
                     )
                     continue

@@ -1,17 +1,17 @@
 """Curses view driven by immutable model-observer snapshots."""
 
-import curses
 import re
 
-from .curses_adapter import CursesAdapter
 from .model import EditorSnapshot, ModelObserver
+from .display_style import DisplayStyle
+from .output_port import ScreenOutput
 
 
 class PlainTextRenderer:
     """Base text renderer."""
 
     def render(self, text):
-        return [(text, 0)]
+        return [(text, DisplayStyle.DEFAULT)]
 
 
 class SyntaxHighlightingDecorator:
@@ -32,12 +32,13 @@ class SyntaxHighlightingDecorator:
             if match.start() > position:
                 parts.extend(self.wrapped.render(text[position:match.start()]))
             token = match.group()
-            color = 2 if token.startswith("#") else 3 if token[0].isdigit() else 1
-            try:
-                attribute = curses.color_pair(color)
-            except curses.error:
-                attribute = 0
-            parts.append((token, attribute))
+            if token.startswith("#"):
+                style = DisplayStyle.COMMENT
+            elif token[0].isdigit():
+                style = DisplayStyle.NUMBER
+            else:
+                style = DisplayStyle.KEYWORD
+            parts.append((token, style))
             position = match.end()
         if position < len(text):
             parts.extend(self.wrapped.render(text[position:]))
@@ -79,46 +80,16 @@ class EditorView(ModelObserver):
                 column += 1
         return column
 
-    def __init__(self, window):
-        self.ui = CursesAdapter(window)
+    def __init__(self, output: ScreenOutput):
+        self.output = output
         self.snapshot: EditorSnapshot | None = None
         self.top_line = 0
-        self.status_message = ""
-        self.guideline_column = None
         self.plain_renderer = PlainTextRenderer()
         self.syntax_renderer = SyntaxHighlightingDecorator(self.plain_renderer)
-        try:
-            curses.start_color()
-            curses.use_default_colors()
-            curses.init_pair(1, curses.COLOR_CYAN, -1)
-            curses.init_pair(2, curses.COLOR_GREEN, -1)
-            curses.init_pair(3, curses.COLOR_YELLOW, -1)
-        except curses.error:
-            pass
 
     def on_model_changed(self, snapshot: EditorSnapshot) -> None:
         """Receive a model update; the view never queries the model directly."""
         self.snapshot = snapshot
-
-    def read_key(self):
-        """Read a terminal key through the adapter."""
-        return self.ui.read_key()
-
-    @property
-    def page_height(self):
-        """Number of document rows used for one page movement."""
-        return max(1, self.ui.height - 2)
-
-    def set_message(self, message):
-        self.status_message = message
-
-    def toggle_guideline(self, column):
-        """Toggle the vertical guideline at a one-based text column."""
-        if self.guideline_column == column:
-            self.guideline_column = None
-            return False
-        self.guideline_column = column
-        return True
 
     def _segments(self, text):
         snapshot = self.snapshot
@@ -132,22 +103,28 @@ class EditorView(ModelObserver):
     def _draw_help(self):
         """Render help as a separate screen instead of over the file buffer."""
         for row, line in enumerate(self.HELP_TEXT):
-            if row >= self.ui.height:
+            if row >= self.output.height:
                 break
-            self.ui.write(row, 0, line[:self.ui.width])
+            self.output.write(row, 0, line[:self.output.width])
 
-        self.ui.show_cursor(False)
-        self.ui.refresh()
+        self.output.show_cursor(False)
+        self.output.refresh()
 
-    def draw(self, mode, input_text=""):
-        """Render the latest observer snapshot and transient controller input."""
-        self.ui.refresh_size()
-        self.ui.clear()
-        height, width = self.ui.height, self.ui.width
+    def draw(
+        self,
+        mode,
+        input_text="",
+        status_message="",
+        guideline_column=None,
+    ):
+        """Render a model snapshot using transient presentation state."""
+        self.output.refresh_size()
+        self.output.clear()
+        height, width = self.output.height, self.output.width
         if height < 2 or width < 8:
-            self.ui.write(0, 0, "Terminal too small")
-            self.ui.show_cursor(False)
-            self.ui.refresh()
+            self.output.write(0, 0, "Terminal too small")
+            self.output.show_cursor(False)
+            self.output.refresh()
             return
 
         if mode == "HELP":
@@ -156,9 +133,9 @@ class EditorView(ModelObserver):
 
         snapshot = self.snapshot
         if snapshot is None:
-            self.ui.write(0, 0, "Waiting for model state")
-            self.ui.show_cursor(False)
-            self.ui.refresh()
+            self.output.write(0, 0, "Waiting for model state")
+            self.output.show_cursor(False)
+            self.output.refresh()
             return
 
         command_mode = mode in ("COMMAND", "SEARCH_FORWARD", "SEARCH_BACKWARD")
@@ -173,14 +150,14 @@ class EditorView(ModelObserver):
             prefix = f"{index+1:>5} " if snapshot.numbered else ""
             if index < snapshot.line_count:
                 text = snapshot.lines[index].decode("latin-1")
-                self.ui.write(screen_row, 0, prefix, curses.A_DIM)
+                self.output.write(screen_row, 0, prefix, DisplayStyle.DIM)
                 text_column = 0
                 for part, attr in self._segments(text):
                     expanded, next_column = self._expand_tabs(
                         part,
                         text_column,
                     )
-                    self.ui.write(
+                    self.output.write(
                         screen_row,
                         len(prefix) + text_column,
                         expanded,
@@ -188,9 +165,9 @@ class EditorView(ModelObserver):
                     )
                     text_column = next_column
 
-            if self.guideline_column is not None:
-                guideline_x = len(prefix) + self.guideline_column - 1
-                self.ui.highlight(screen_row, guideline_x)
+            if guideline_column is not None:
+                guideline_x = len(prefix) + guideline_column - 1
+                self.output.highlight(screen_row, guideline_x)
 
         name = snapshot.filename or "untitled"
         status = (
@@ -198,14 +175,14 @@ class EditorView(ModelObserver):
             f"{snapshot.line_count}  col {snapshot.cursor_column+1} "
             f"{'[+]' if snapshot.modified else ''}"
         )
-        if self.status_message:
-            status += f" | {self.status_message}"
+        if status_message:
+            status += f" | {status_message}"
         status_row = height - 2 if command_mode else height - 1
-        self.ui.write(
+        self.output.write(
             status_row,
             0,
             status.ljust(width)[:width],
-            curses.A_REVERSE,
+            DisplayStyle.STATUS,
         )
 
         if command_mode:
@@ -215,8 +192,8 @@ class EditorView(ModelObserver):
                 "SEARCH_BACKWARD": "?",
             }[mode]
             prompt_text = (prompt + input_text).ljust(width)[:width]
-            self.ui.write(height - 1, 0, prompt_text, curses.A_REVERSE)
-            self.ui.move_cursor(
+            self.output.write(height - 1, 0, prompt_text, DisplayStyle.STATUS)
+            self.output.move_cursor(
                 height - 1,
                 min(len(prompt + input_text), width - 1),
             )
@@ -231,7 +208,7 @@ class EditorView(ModelObserver):
             screen_column = offset + self._display_column(
                 line_text[:snapshot.cursor_column]
             )
-            self.ui.move_cursor(screen_row, screen_column)
+            self.output.move_cursor(screen_row, screen_column)
 
         cursor_visible = mode != "HELP"
         cursor_shape = (
@@ -239,9 +216,9 @@ class EditorView(ModelObserver):
             if mode in ("INSERT", "COMMAND", "SEARCH_FORWARD", "SEARCH_BACKWARD")
             else "block"
         )
-        self.ui.show_cursor(cursor_visible)
-        self.ui.refresh()
-        self.ui.set_cursor_style(cursor_shape, blink=True)
+        self.output.show_cursor(cursor_visible)
+        self.output.refresh()
+        self.output.set_cursor_style(cursor_shape, blink=True)
 
     def restore_terminal_cursor(self):
-        self.ui.reset_cursor_style()
+        self.output.reset_cursor_style()

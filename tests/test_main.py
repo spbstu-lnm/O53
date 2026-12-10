@@ -18,12 +18,16 @@ def test_configure_curses_uses_short_escape_delay(monkeypatch):
     assert delays == [50]
 
 
-def test_terminal_cursor_is_restored_after_curses_wrapper(monkeypatch):
+def test_terminal_adapters_are_injected_into_controller(monkeypatch):
     events = []
 
     class DummyWindow:
         def keypad(self, enabled):
             assert enabled
+            events.append("keypad")
+
+    class DummyOutput:
+        pass
 
     class DummyView:
         def on_model_changed(self, snapshot):
@@ -32,19 +36,31 @@ def test_terminal_cursor_is_restored_after_curses_wrapper(monkeypatch):
         def restore_terminal_cursor(self):
             events.append("restore")
 
-    class DummyController:
-        def __init__(self, model, view):
-            self.view = view
-
-        def run(self):
-            events.append("editor")
-
     class DummyModel:
         def add_observer(self, observer):
             observer.on_model_changed(object())
 
+    class DummyInput:
+        pass
+
+    class DummyMetrics:
+        pass
+
+    class DummyController:
+        def __init__(self, model, view, key_input, page_metrics):
+            assert isinstance(key_input, DummyInput)
+            assert isinstance(page_metrics, DummyMetrics)
+            self.view = view
+            events.append("inject-input")
+
+        def run(self):
+            events.append("editor")
+
     monkeypatch.setattr(app, "EditorModel", lambda filename: DummyModel())
-    monkeypatch.setattr(app, "EditorView", lambda window: DummyView())
+    monkeypatch.setattr(app, "CursesOutputAdapter", lambda window: DummyOutput())
+    monkeypatch.setattr(app, "EditorView", lambda output: DummyView())
+    monkeypatch.setattr(app, "CursesKeyInput", lambda window: DummyInput())
+    monkeypatch.setattr(app, "CursesPageMetrics", lambda window: DummyMetrics())
     monkeypatch.setattr(app, "EditorController", DummyController)
 
     def fake_wrapper(callback):
@@ -56,4 +72,11 @@ def test_terminal_cursor_is_restored_after_curses_wrapper(monkeypatch):
 
     app.main()
 
-    assert events == ["subscribe", "editor", "endwin", "restore"]
+    assert events == [
+        "keypad",
+        "subscribe",
+        "inject-input",
+        "editor",
+        "endwin",
+        "restore",
+    ]
