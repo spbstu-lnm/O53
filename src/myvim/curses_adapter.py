@@ -1,11 +1,11 @@
-"""Adapter isolating curses calls from the MVC components."""
+"""Output adapter isolating curses rendering calls from the MVC components."""
 
 import curses
 import os
 import sys
 
 
-class CursesAdapter:
+class CursesOutputAdapter:
     CURSOR_STYLES = {
         ("block", True): 1,  # Blinking block.
         ("block", False): 2,  # Steady block.
@@ -41,9 +41,6 @@ class CursesAdapter:
 
     def refresh_size(self):
         self.height, self.width = self.window.getmaxyx()
-
-    def read_key(self):
-        return self.window.getch()
 
     def clear(self):
         self.window.erase()
