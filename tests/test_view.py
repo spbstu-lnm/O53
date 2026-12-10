@@ -1,5 +1,6 @@
 from myvim.display_style import DisplayStyle
 from myvim.model import EditorModel
+from myvim.curses_adapter import CursesOutputAdapter
 from myvim.view import (
     EditorView,
     PlainTextRenderer,
@@ -33,7 +34,7 @@ class DummyWindow:
 
 
 def make_view(model, window=None):
-    view = EditorView(window or DummyWindow())
+    view = EditorView(CursesOutputAdapter(window or DummyWindow()))
     model.add_observer(view)
     return view
 
@@ -69,7 +70,7 @@ def test_cursor_position_accounts_for_tabs_in_insert_mode(monkeypatch):
 
     view.draw("INSERT")
 
-    assert (0, 0, "a       b", DisplayStyle.DEFAULT) in window.writes
+    assert (0, 0, "a       b", 0) in window.writes
     assert model.current_line.to_bytes() == b"a\tb"
     assert window.moves[-1] == (0, 8)
 
@@ -166,7 +167,7 @@ def test_guideline_is_drawn_at_one_based_text_column(monkeypatch):
     view.draw("NORMAL", guideline_column=80)
 
     assert window.highlights == [
-        (row, 79, 1, DisplayStyle.GUIDELINE)
+        (row, 79, 1, curses.A_REVERSE)
         for row in range(window.getmaxyx()[0] - 1)
     ]
 
@@ -183,7 +184,7 @@ def test_guideline_accounts_for_line_number_gutter(monkeypatch):
     view.draw("NORMAL", guideline_column=4)
 
     assert window.highlights == [
-        (row, 9, 1, DisplayStyle.GUIDELINE)
+        (row, 9, 1, curses.A_REVERSE)
         for row in range(window.getmaxyx()[0] - 1)
     ]
 
