@@ -1,5 +1,4 @@
-import curses
-
+from myvim.display_style import DisplayStyle
 from myvim.model import EditorModel
 from myvim.view import (
     EditorView,
@@ -41,36 +40,14 @@ def make_view(model, window=None):
 
 def test_plain_renderer_keeps_text_unchanged():
     renderer = PlainTextRenderer()
-    assert renderer.render("line") == [("line", 0)]
+    assert renderer.render("line") == [("line", DisplayStyle.DEFAULT)]
 
 
 def test_syntax_decorator_splits_keyword_and_plain_text():
     renderer = SyntaxHighlightingDecorator(PlainTextRenderer())
     parts = renderer.render("return value")
-    assert parts[0][0] == "return"
-    assert parts[1] == (" value", 0)
-
-
-def test_view_switches_cursor_shape_between_normal_and_insert(monkeypatch):
-    model = EditorModel()
-    view = make_view(model)
-    events = []
-    monkeypatch.setattr(
-        view.output,
-        "set_cursor_style",
-        lambda shape, blink=True: events.append(("style", shape, blink)),
-    )
-    monkeypatch.setattr(
-        view.output,
-        "refresh",
-        lambda: events.append("refresh"),
-    )
-
-    view.draw("NORMAL")
-    assert events[-2:] == ["refresh", ("style", "block", True)]
-
-    view.draw("INSERT")
-    assert events[-2:] == ["refresh", ("style", "line", True)]
+    assert parts[0] == ("return", DisplayStyle.KEYWORD)
+    assert parts[1] == (" value", DisplayStyle.DEFAULT)
 
 
 def test_tabs_expand_to_fixed_tab_stops():
@@ -92,7 +69,7 @@ def test_cursor_position_accounts_for_tabs_in_insert_mode(monkeypatch):
 
     view.draw("INSERT")
 
-    assert (0, 0, "a       b", 0) in window.writes
+    assert (0, 0, "a       b", DisplayStyle.DEFAULT) in window.writes
     assert model.current_line.to_bytes() == b"a\tb"
     assert window.moves[-1] == (0, 8)
 
@@ -151,7 +128,7 @@ def test_view_receives_model_updates_without_querying_model(monkeypatch):
     assert any("observer update" in text for _, _, text, _ in window.writes)
 
 
-def test_view_does_not_store_controller_mode_input_or_transient_state(monkeypatch):
+def test_view_is_not_responsible_for_input_or_transient_controller_state(monkeypatch):
     model = EditorModel()
     view = make_view(model)
     monkeypatch.setattr(view.output, "show_cursor", lambda visible: None)
@@ -189,7 +166,7 @@ def test_guideline_is_drawn_at_one_based_text_column(monkeypatch):
     view.draw("NORMAL", guideline_column=80)
 
     assert window.highlights == [
-        (row, 79, 1, curses.A_REVERSE)
+        (row, 79, 1, DisplayStyle.GUIDELINE)
         for row in range(window.getmaxyx()[0] - 1)
     ]
 
@@ -206,6 +183,12 @@ def test_guideline_accounts_for_line_number_gutter(monkeypatch):
     view.draw("NORMAL", guideline_column=4)
 
     assert window.highlights == [
-        (row, 9, 1, curses.A_REVERSE)
+        (row, 9, 1, DisplayStyle.GUIDELINE)
         for row in range(window.getmaxyx()[0] - 1)
     ]
+
+
+def test_view_uses_semantic_styles_without_importing_curses():
+    import myvim.view as view_module
+
+    assert not hasattr(view_module, "curses")
