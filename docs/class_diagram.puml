@@ -12,8 +12,7 @@ skinparam class {
 }
 hide empty members
 
-
-package "MVC application" {
+package "Model" {
   interface ModelObserver {
     +on_model_changed(snapshot: EditorSnapshot)
   }
@@ -26,7 +25,7 @@ package "MVC application" {
     +modified: bool
     +numbered: bool
     +syntax_highlight: bool
-    +line_count()
+    +line_count: int
   }
 
   class EditorModel {
@@ -49,13 +48,13 @@ package "MVC application" {
     -_checkpoint_data: bytes
 
     +__init__(filename)
-    +numbered()
-    +syntax_highlight()
-    +current_line()
-    +line_count()
+    +numbered: bool
+    +syntax_highlight: bool
+    +current_line: ByteString
+    +line_count: int
     +add_observer(observer)
     +remove_observer(observer)
-    +snapshot()
+    +snapshot(): EditorSnapshot
     -_notify_observers()
     -_state()
     -_remember()
@@ -89,24 +88,106 @@ package "MVC application" {
     +revert()
     +numbered_lines()
   }
+}
+
+package "View" {
+  interface EditorDisplay {
+    +draw(mode, input_text, status_message, guideline_column)
+  }
+
+  interface ScreenOutput {
+    +height: int
+    +width: int
+    +refresh_size()
+    +clear()
+    +write(y, x, text, style: DisplayStyle)
+    +highlight(y, x, style: DisplayStyle)
+    +move_cursor(y, x)
+    +show_cursor(visible)
+    +set_cursor_style(shape, blink)
+    +reset_cursor_style()
+    +refresh()
+  }
+
+  enum DisplayStyle {
+    DEFAULT
+    DIM
+    STATUS
+    KEYWORD
+    COMMENT
+    NUMBER
+    GUIDELINE
+  }
+
+  class EditorView {
+    +TAB_WIDTH: int
+    +HELP_TEXT: tuple[str]
+    +output: ScreenOutput
+    +snapshot: EditorSnapshot
+    +top_line: int
+    +plain_renderer: PlainTextRenderer
+    +syntax_renderer: SyntaxHighlightingDecorator
+
+    +__init__(output)
+    +on_model_changed(snapshot)
+    -_segments(text)
+    -_draw_help()
+    +draw(mode, input_text, status_message, guideline_column)
+    -_expand_tabs(text, column)
+    -_display_column(text, column)
+    +restore_terminal_cursor()
+  }
+
+  class PlainTextRenderer {
+    +render(text)
+  }
+
+  class SyntaxHighlightingDecorator <<Decorator>> {
+    +TOKEN: regex
+    +wrapped: PlainTextRenderer
+    +__init__(wrapped)
+    +render(text)
+  }
+}
+
+package "Controller" {
+  enum Key {
+    ESCAPE
+    ENTER
+    BACKSPACE
+    LEFT
+    RIGHT
+    UP
+    DOWN
+    PAGE_UP
+    PAGE_DOWN
+  }
+
+  interface KeyInput {
+    +read_key(): int | Key
+  }
+
+  interface PageMetrics {
+    +page_height: int
+  }
 
   class EditorController {
     +model: EditorModel
     +view: EditorDisplay
-    +history: CommandHistory
     +key_input: KeyInput
     +page_metrics: PageMetrics
+    +history: CommandHistory
     +mode: str
     +command_buffer: str
     +search_buffer: str
     +status_message: str
-    +guideline_column: Optional[int]
+    +guideline_column: int | None
     +pending: str
     +last_search: bytes
     +last_search_forward: bool
     +commands: dict[str, Command]
 
-    +__init__(model, view: EditorDisplay, key_input, page_metrics)
+    +__init__(model, view, key_input, page_metrics)
     +set_message(message)
     +toggle_guideline(column)
     -_execute_action(method_name, args)
@@ -123,28 +204,6 @@ package "MVC application" {
     +run()
   }
 
-  class EditorView {
-    +TAB_WIDTH: int
-    +HELP_TEXT: tuple[str]
-    +output: ScreenOutput
-    +snapshot: Optional[EditorSnapshot]
-    +top_line: int
-    +plain_renderer: PlainTextRenderer
-    +syntax_renderer: SyntaxHighlightingDecorator
-
-    +__init__(output: ScreenOutput)
-    +on_model_changed(snapshot)
-    -_segments(text)
-    -_draw_help()
-    +draw(mode, input_text, status_message, guideline_column)
-    -_expand_tabs(text, column)
-    -_display_column(text, column)
-    +restore_terminal_cursor()
-  }
-}
-
-
-package "Command pattern" {
   abstract class Command {
     +{abstract} execute(controller, argument)
   }
@@ -200,12 +259,62 @@ package "Command pattern" {
   class RevertCommand {
     +execute(controller, argument)
   }
+
+  class CommandHistory <<Singleton>> {
+    -{static} _instance: CommandHistory
+    +entries: list[str]
+    +__new__()
+    +add(command)
+    +clear()
+  }
 }
 
+package "Curses" {
+  class CursesKeyInput <<Adapter>> {
+    +KEY_MAP: dict[int, Key]
+    -_window: curses.window
+    +__init__(window)
+    +read_key()
+  }
 
-package "Text storage and decorators" {
+  class CursesPageMetrics <<Adapter>> {
+    -_window: curses.window
+    -_reserved_rows: int
+    +__init__(window, reserved_rows)
+    +page_height: int
+  }
+
+  class CursesOutputAdapter <<Adapter>> {
+    +CURSOR_STYLES: dict
+    +DEC_SCUSR_TERMINALS: tuple
+    +window: curses.window
+    +height: int
+    +width: int
+    -_attributes: dict[DisplayStyle, int]
+    -_cursor_style_code: int | None
+    -_terminal_fd: int | None
+    -_cursor_style_capability: bytes | None
+    -_cursor_reset_capability: bytes | None
+    -_supports_decscusr: bool
+
+    +__init__(window)
+    +refresh_size()
+    +clear()
+    +write(y, x, text, style)
+    +highlight(y, x, style)
+    +move_cursor(y, x)
+    -_emit_terminal(sequence)
+    -_style_sequence(style_code)
+    +set_cursor_style(shape, blink)
+    +reset_cursor_style()
+    +show_cursor(visible)
+    +refresh()
+  }
+}
+
+package "MyString" {
   class ByteString {
-    +value: MyString or Fallback
+    +value: MyString | Fallback
     +__init__(value)
     +__len__()
     +to_bytes()
@@ -233,142 +342,11 @@ package "Text storage and decorators" {
     +__init__(wrapped)
     +word_bounds(index)
   }
-}
 
-
-package "View rendering" {
-  class PlainTextRenderer {
-    +render(text)
-  }
-
-  class SyntaxHighlightingDecorator <<Decorator>> {
-    +TOKEN: regex
-    +wrapped: PlainTextRenderer
-    +__init__(wrapped)
-    +render(text)
-  }
-}
-
-
-package "Terminal output" {
-  interface EditorDisplay {
-    +draw(mode, input_text, status_message, guideline_column)
-  }
-
-  interface ScreenOutput {
-    +refresh_size()
-    +clear()
-    +write(y, x, text, style)
-    +highlight(y, x, style)
-    +move_cursor(y, x)
-    +show_cursor(visible)
-    +set_cursor_style(shape, blink)
-    +reset_cursor_style()
-    +refresh()
-  }
-
-  class CursesOutputAdapter <<Adapter>> {
-    +CURSOR_STYLES: dict
-    +DEC_SCUSR_TERMINALS: tuple
-    +window: curses.window
-    +height: int
-    +width: int
-    -_attributes: dict[DisplayStyle, int]
-    -_cursor_style_code: Optional[int]
-    -_terminal_fd: Optional[int]
-    -_cursor_style_capability: Optional[bytes]
-    -_cursor_reset_capability: Optional[bytes]
-    -_supports_decscusr: bool
-
-    +__init__(window)
-    +refresh_size()
-    +clear()
-    +write(y, x, text, style)
-    +highlight(y, x, style)
-    +move_cursor(y, x)
-    -_emit_terminal(sequence)
-    -_style_sequence(style_code)
-    +set_cursor_style(shape, blink)
-    +reset_cursor_style()
-    +show_cursor(visible)
-    +refresh()
-  }
-
-  class "curses.window" as CursesWindow <<external>>
-}
-
-package "Terminal input and metrics" {
-  enum Key {
-    ESCAPE
-    ENTER
-    BACKSPACE
-    LEFT
-    RIGHT
-    UP
-    DOWN
-    PAGE_UP
-    PAGE_DOWN
-  }
-
-  interface KeyInput {
-    +read_key()
-  }
-
-  interface PageMetrics {
-    +page_height()
-  }
-
-  class CursesKeyInput <<Adapter>> {
-    +KEY_MAP: dict[int, Key]
-    -_window: curses.window
-    +__init__(window)
-    +read_key()
-  }
-
-  class CursesPageMetrics <<Adapter>> {
-    -_window: curses.window
-    -_reserved_rows: int
-    +__init__(window, reserved_rows)
-    +page_height()
-  }
-}
-
-package "Presentation styles" {
-  enum DisplayStyle {
-    DEFAULT
-    DIM
-    STATUS
-    KEYWORD
-    COMMENT
-    NUMBER
-    GUIDELINE
-  }
-}
-
-
-package "Command history" {
-  class CommandHistory <<Singleton>> {
-    -_instance: Optional[CommandHistory]
-    +entries: list[str]
-    +__new__()
-    +add(command)
-    +clear()
-  }
-}
-
-
-package "Python abstract base classes" {
-  class ABC <<external>>
-  class Protocol <<external>>
-}
-
-
-package "Native extension" {
   class MyString <<C++ / pybind11>> {
     -len_: size_t
     -buf_: char*
     -capacity_: size_t
-
     +MyString()
     +MyString(source)
     +MyString(source, count)
@@ -400,105 +378,14 @@ package "Native extension" {
   }
 }
 
-package "Test doubles" {
-  class "Controller (test_commands.py)" as TestCommandController <<test double>> {
-    +model: EditorModel
-    +mode: str
-    +status_message: str
-    +guideline_column: Optional[int]
-    +__init__()
-    +set_message(message)
-    +toggle_guideline(column)
-  }
-
-  class "DummyView (test_controller.py)" as TestControllerDummyView {
-    +draw_calls: list[tuple]
-    +__init__()
-    +draw(mode, input_text, status_message, guideline_column)
-  }
-
-  class "DummyKeyInput (test_controller.py)" as TestControllerDummyInput {
-    +keys: list[Key]
-    +__init__(keys)
-    +read_key()
-  }
-
-  class "DummyPageMetrics (test_controller.py)" as TestControllerDummyMetrics {
-    +page_height: int
-  }
-
-  class "DummyWindow (test_input_adapter.py)" as TestInputDummyWindow {
-    +keys: list[int]
-    +height: int
-    +width: int
-    +__init__(keys, height, width)
-    +getch()
-    +getmaxyx()
-  }
-
-  class "RecordingObserver (test_model.py)" as TestModelRecordingObserver <<test double>> {
-    +snapshots: list[EditorSnapshot]
-    +__init__()
-    +on_model_changed(snapshot)
-  }
-
-  class "DummyWindow (test_output_adapter.py)" as TestOutputAdapterDummyWindow {
-    +highlights: list
-    +__init__()
-    +getmaxyx()
-    +chgat(y, x, count, attr)
-  }
-
-  class "DummyWindow (test_view.py)" as TestViewDummyWindow {
-    +writes: list
-    +moves: list
-    +highlights: list
-    +getmaxyx()
-    +erase()
-    +addstr(y, x, text, attr)
-    +chgat(y, x, count, attr)
-    +move(y, x)
-    +refresh()
-  }
-
-  class "DummyWindow (test_main.py)" as TestMainDummyWindow {
-    +keypad(enabled)
-  }
-
-  class "DummyOutput (test_main.py)" as TestMainDummyOutput <<test double>>
-
-  class "DummyModel (test_main.py)" as TestMainDummyModel <<test double>> {
-    +add_observer(observer)
-  }
-
-  class "DummyView (test_main.py)" as TestMainDummyView {
-    +restore_terminal_cursor()
-  }
-
-  class "DummyInput (test_main.py)" as TestMainDummyInput <<test double>>
-  class "DummyMetrics (test_main.py)" as TestMainDummyMetrics <<test double>>
-
-  class "DummyController (test_main.py)" as TestMainDummyController {
-    +view: TestMainDummyView
-    +__init__(model, view, key_input, page_metrics)
-    +run()
-  }
-}
-
-
-' Generalization: these abstract types use Python ABC and Protocol.
-Command --|> ABC
-ModelObserver --|> Protocol
-EditorDisplay --|> Protocol
-KeyInput --|> Protocol
-PageMetrics --|> Protocol
-ScreenOutput --|> Protocol
-
-' Realization: EditorView implements the ModelObserver contract.
+' Realization: concrete classes implement the declared ports.
 EditorView ..|> ModelObserver
 EditorView ..|> EditorDisplay
+CursesKeyInput ..|> KeyInput
+CursesPageMetrics ..|> PageMetrics
+CursesOutputAdapter ..|> ScreenOutput
 
-' Generalization: concrete commands inherit the abstract Command class.
+' Generalization: concrete commands inherit the Command base class.
 ModelActionCommand --|> Command
 SaveCommand --|> Command
 OpenCommand --|> Command
@@ -512,49 +399,33 @@ ForceQuitCommand --|> Command
 WriteQuitCommand --|> Command
 RevertCommand --|> Command
 
-' Aggregation: references are supplied by another component or remain independent.
+' Associations: injected collaborators, observer notifications, and data usage.
 EditorController "1" o-- "1" EditorModel : model
-EditorController "1" o-- "1" EditorDisplay : renderer
-EditorController "1" o-- "1" CommandHistory : history
+EditorController "1" o-- "1" EditorDisplay : view
 EditorController "1" o-- "1" KeyInput : input source
 EditorController "1" o-- "1" PageMetrics : viewport metrics
-EditorModel "1" o-- "0..*" ModelObserver : observers
+EditorController "1" o-- "1" CommandHistory : history
+EditorModel "1" -- "0..*" ModelObserver : observers
+EditorModel "1" -- "0..*" EditorSnapshot : creates snapshots
 EditorView "1" -- "0..1" EditorSnapshot : latest snapshot
-ModelObserver "0..*" -- "1" EditorSnapshot : notification payload
-CursesOutputAdapter "1" o-- "1" CursesWindow : window
-CursesKeyInput "1" o-- "1" CursesWindow : window
-CursesPageMetrics "1" o-- "1" CursesWindow : window
-CursesOutputAdapter "1" -- "0..*" DisplayStyle : maps styles
-CursesOutputAdapter ..|> ScreenOutput
-CursesKeyInput ..|> KeyInput
-CursesPageMetrics ..|> PageMetrics
+EditorView "1" o-- "1" ScreenOutput : output
+Command "0..*" -- "1" EditorController : execute argument
+CursesKeyInput "1" -- "1..*" Key : KEY_MAP
+CursesOutputAdapter "1" -- "1..*" DisplayStyle : style mapping
+EditorModel "1" -- "0..*" StringOperations : creates for word operations
+
+' Aggregation: decorators refer to objects with an independent lifetime.
 StringOperations "0..*" o-- "1" ByteString : wrapped
 SyntaxHighlightingDecorator "1" o-- "1" PlainTextRenderer : wrapped
 
-' Composition: the whole creates and retains the lifetime-bound parts.
+' Composition: owners create and retain their parts.
 EditorModel "1" *-- "1..*" ByteString : lines
-ByteString "1" *-- "1" MyString : value (native backend)
-ByteString "1" *-- "1" Fallback : value (Python fallback)
-EditorController "1" *-- "11" Command : commands
-EditorView "1" o-- "1" ScreenOutput : output
-EditorView "1" *-- "1" PlainTextRenderer : plain_renderer
-EditorView "1" *-- "1" SyntaxHighlightingDecorator : syntax_renderer
+EditorView "1" *-- "1" PlainTextRenderer : plain renderer
+EditorView "1" *-- "1" SyntaxHighlightingDecorator : syntax renderer
+EditorController "1" *-- "12" Command : command objects
+ByteString "1" *-- "0..1" MyString : native backend
+ByteString "1" *-- "0..1" Fallback : Python fallback
 
-' Association: collaborators interact without whole-part ownership.
-Command "0..*" -- "1" EditorController : controller argument
-EditorController "1" -- "0..*" ModelActionCommand : creates per model action
-EditorModel "1" -- "0..*" StringOperations : creates for word operations
-
-' Test doubles are isolated from the run-time object model.
-TestModelRecordingObserver "1" *-- "0..*" EditorSnapshot : received snapshots
-TestCommandController "1" o-- "1" EditorModel : model
-TestControllerDummyInput ..|> KeyInput
-TestControllerDummyMetrics ..|> PageMetrics
-TestInputDummyWindow "1" -- "0..*" Key : returns
-TestMainDummyController "1" o-- "1" TestMainDummyView : view
-TestMainDummyController "1" o-- "1" TestMainDummyOutput : output
-TestMainDummyController "1" o-- "1" TestMainDummyInput : input
-TestMainDummyController "1" o-- "1" TestMainDummyMetrics : metrics
-TestMainDummyModel "1" -- "1" TestMainDummyView : notifies on subscription
+' The native and Python fallback values are mutually exclusive at runtime.
 
 @enduml
