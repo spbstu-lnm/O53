@@ -5,8 +5,9 @@ follows the Model-View-Controller (MVC) architecture:
 
 - EditorModel stores and edits document data and publishes immutable EditorSnapshot
   updates to registered ModelObserver instances.
-- EditorView implements ModelObserver, retains the latest snapshot, and renders it
-  through the curses adapter. It does not keep a reference to EditorModel.
+- EditorView implements ModelObserver, retains the latest snapshot, and renders
+  through the injected `ScreenOutput` port. It has no reference to EditorModel
+  or to a concrete curses adapter.
 - EditorController owns the active mode, command/search input buffers, status
   message, and guideline setting. It receives normalized key events through
   `KeyInput` and uses `PageMetrics` for page navigation.
