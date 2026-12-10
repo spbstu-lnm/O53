@@ -94,15 +94,21 @@ package "MVC application" {
     +model: EditorModel
     +view: EditorView
     +history: CommandHistory
+    +key_input: KeyInput
+    +page_metrics: PageMetrics
     +mode: str
     +command_buffer: str
     +search_buffer: str
+    +status_message: str
+    +guideline_column: Optional[int]
     +pending: str
     +last_search: bytes
     +last_search_forward: bool
     +commands: dict[str, Command]
 
-    +__init__(model, view)
+    +__init__(model, view, key_input, page_metrics)
+    +set_message(message)
+    +toggle_guideline(column)
     -_execute_action(method_name, args)
     -_move_page(direction)
     -_insert_mode(mode)
@@ -120,23 +126,17 @@ package "MVC application" {
   class EditorView {
     +TAB_WIDTH: int
     +HELP_TEXT: tuple[str]
-    +ui: CursesAdapter
+    +output: CursesOutputAdapter
     +snapshot: Optional[EditorSnapshot]
     +top_line: int
-    +status_message: str
-    +guideline_column: Optional[int]
     +plain_renderer: PlainTextRenderer
     +syntax_renderer: SyntaxHighlightingDecorator
 
     +__init__(window)
     +on_model_changed(snapshot)
-    +read_key()
-    +page_height()
-    +set_message(message)
-    +toggle_guideline(column)
     -_segments(text)
     -_draw_help()
-    +draw(mode, input_text)
+    +draw(mode, input_text, status_message, guideline_column)
     -_expand_tabs(text, column)
     -_display_column(text, column)
     +restore_terminal_cursor()
@@ -250,13 +250,14 @@ package "View rendering" {
 }
 
 
-package "Terminal adapter" {
-  class CursesAdapter <<Adapter>> {
+package "Terminal output" {
+  class CursesOutputAdapter <<Adapter>> {
     +CURSOR_STYLES: dict
     +DEC_SCUSR_TERMINALS: tuple
     +window: curses.window
     +height: int
     +width: int
+    -_attributes: dict[DisplayStyle, int]
     -_cursor_style_code: Optional[int]
     -_terminal_fd: Optional[int]
     -_cursor_style_capability: Optional[bytes]
@@ -265,10 +266,9 @@ package "Terminal adapter" {
 
     +__init__(window)
     +refresh_size()
-    +read_key()
     +clear()
-    +write(y, x, text, attr)
-    +highlight(y, x, attr)
+    +write(y, x, text, style)
+    +highlight(y, x, style)
     +move_cursor(y, x)
     -_emit_terminal(sequence)
     -_style_sequence(style_code)
@@ -279,6 +279,54 @@ package "Terminal adapter" {
   }
 
   class "curses.window" as CursesWindow <<external>>
+}
+
+package "Terminal input and metrics" {
+  enum Key {
+    ESCAPE
+    ENTER
+    BACKSPACE
+    LEFT
+    RIGHT
+    UP
+    DOWN
+    PAGE_UP
+    PAGE_DOWN
+  }
+
+  interface KeyInput {
+    +read_key()
+  }
+
+  interface PageMetrics {
+    +page_height()
+  }
+
+  class CursesKeyInput <<Adapter>> {
+    +KEY_MAP: dict[int, Key]
+    -_window: curses.window
+    +__init__(window)
+    +read_key()
+  }
+
+  class CursesPageMetrics <<Adapter>> {
+    -_window: curses.window
+    -_reserved_rows: int
+    +__init__(window, reserved_rows)
+    +page_height()
+  }
+}
+
+package "Presentation styles" {
+  enum DisplayStyle {
+    DEFAULT
+    DIM
+    STATUS
+    KEYWORD
+    COMMENT
+    NUMBER
+    GUIDELINE
+  }
 }
 
 
@@ -337,23 +385,39 @@ package "Native extension" {
 }
 
 package "Test doubles" {
-  class "View (test_commands.py)" as TestCommandsView {
-    +guideline_column: int | None
+  class "Controller (test_commands.py)" as TestCommandController <<test double>> {
+    +model: EditorModel
+    +mode: str
+    +status_message: str
+    +guideline_column: Optional[int]
     +__init__()
-    +set_message(value)
+    +set_message(message)
     +toggle_guideline(column)
   }
 
   class "DummyView (test_controller.py)" as TestControllerDummyView {
-    +status_message: str
-    +guideline_column: int | None
-    +page_height: int
     +draw_calls: list[tuple]
     +__init__()
-    +draw(mode, input_text)
+    +draw(mode, input_text, status_message, guideline_column)
+  }
+
+  class "DummyKeyInput (test_controller.py)" as TestControllerDummyInput {
+    +keys: list[Key]
+    +__init__(keys)
     +read_key()
-    +set_message(value)
-    +toggle_guideline(column)
+  }
+
+  class "DummyPageMetrics (test_controller.py)" as TestControllerDummyMetrics {
+    +page_height: int
+  }
+
+  class "DummyWindow (test_input_adapter.py)" as TestInputDummyWindow {
+    +keys: list[int]
+    +height: int
+    +width: int
+    +__init__(keys, height, width)
+    +getch()
+    +getmaxyx()
   }
 
   class "RecordingObserver (test_model.py)" as TestModelRecordingObserver <<test double>> {
@@ -393,9 +457,12 @@ package "Test doubles" {
     +restore_terminal_cursor()
   }
 
+  class "DummyInput (test_main.py)" as TestMainDummyInput <<test double>>
+  class "DummyMetrics (test_main.py)" as TestMainDummyMetrics <<test double>>
+
   class "DummyController (test_main.py)" as TestMainDummyController {
     +view: TestMainDummyView
-    +__init__(model, view)
+    +__init__(model, view, key_input, page_metrics)
     +run()
   }
 }
@@ -404,6 +471,8 @@ package "Test doubles" {
 ' Generalization: these abstract types use Python ABC and Protocol.
 Command --|> ABC
 ModelObserver --|> Protocol
+KeyInput --|> Protocol
+PageMetrics --|> Protocol
 
 ' Realization: EditorView implements the ModelObserver contract.
 EditorView ..|> ModelObserver
@@ -426,10 +495,15 @@ RevertCommand --|> Command
 EditorController "1" o-- "1" EditorModel : model
 EditorController "1" o-- "1" EditorView : view
 EditorController "1" o-- "1" CommandHistory : history
+EditorController "1" o-- "1" KeyInput : input source
+EditorController "1" o-- "1" PageMetrics : viewport metrics
 EditorModel "1" o-- "0..*" ModelObserver : observers
 EditorView "1" -- "0..1" EditorSnapshot : latest snapshot
 ModelObserver "0..*" -- "1" EditorSnapshot : notification payload
-CursesAdapter "1" o-- "1" CursesWindow : window
+CursesOutputAdapter "1" o-- "1" CursesWindow : window
+CursesKeyInput "1" o-- "1" CursesWindow : window
+CursesPageMetrics "1" o-- "1" CursesWindow : window
+CursesOutputAdapter "1" -- "1" DisplayStyle : maps styles
 StringOperations "0..*" o-- "1" ByteString : wrapped
 SyntaxHighlightingDecorator "1" o-- "1" PlainTextRenderer : wrapped
 
@@ -438,7 +512,7 @@ EditorModel "1" *-- "1..*" ByteString : lines
 ByteString "1" *-- "1" MyString : value (native backend)
 ByteString "1" *-- "1" Fallback : value (Python fallback)
 EditorController "1" *-- "11" Command : commands
-EditorView "1" *-- "1" CursesAdapter : ui
+EditorView "1" *-- "1" CursesOutputAdapter : output
 EditorView "1" *-- "1" PlainTextRenderer : plain_renderer
 EditorView "1" *-- "1" SyntaxHighlightingDecorator : syntax_renderer
 
@@ -449,7 +523,13 @@ EditorModel "1" -- "0..*" StringOperations : creates for word operations
 
 ' Test doubles are isolated from the run-time object model.
 TestModelRecordingObserver "1" *-- "0..*" EditorSnapshot : received snapshots
+TestCommandController "1" o-- "1" EditorModel : model
+TestControllerDummyInput ..|> KeyInput
+TestControllerDummyMetrics ..|> PageMetrics
+TestInputDummyWindow "1" -- "0..*" Key : returns
 TestMainDummyController "1" o-- "1" TestMainDummyView : view
+TestMainDummyController "1" o-- "1" TestMainDummyInput : input
+TestMainDummyController "1" o-- "1" TestMainDummyMetrics : metrics
 TestMainDummyModel "1" -- "1" TestMainDummyView : notifies on subscription
 
 @enduml
