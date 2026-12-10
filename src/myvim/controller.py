@@ -15,11 +15,17 @@ from .commands import (
     WriteQuitCommand,
 )
 from .history import CommandHistory
-from .input_adapter import Key
+from .input_port import Key, KeyInput, PageMetrics
 
 
 class EditorController:
-    def __init__(self, model, view, key_input, page_metrics):
+    def __init__(
+        self,
+        model,
+        view,
+        key_input: KeyInput,
+        page_metrics: PageMetrics,
+    ):
         self.model = model
         self.view = view
         self.key_input = key_input
