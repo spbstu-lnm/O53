@@ -216,34 +216,8 @@ package "Controller" {
   class SaveCommand {
     +execute(controller, argument)
   }
-  class OpenCommand {
-    +execute(controller, argument)
-  }
-  class NumberCommand {
-    +execute(controller, argument)
-  }
-  class ToggleNumberCommand {
-    +execute(controller, argument)
-  }
-  class SetLineGuideCommand {
-    +execute(controller, argument)
-  }
-  class SyntaxCommand {
-    +execute(controller, argument)
-  }
-  class HelpCommand {
-    +execute(controller, argument)
-  }
-  class QuitCommand {
-    +execute(controller, argument)
-  }
-  class ForceQuitCommand {
-    +execute(controller, argument)
-  }
-  class WriteQuitCommand {
-    +execute(controller, argument)
-  }
-  class RevertCommand {
+
+  class "..." as OtherCommands {
     +execute(controller, argument)
   }
 
@@ -374,16 +348,7 @@ CursesOutputAdapter ..|> ScreenOutput
 ' Generalization: concrete commands inherit the Command base class.
 ModelActionCommand --|> Command
 SaveCommand --|> Command
-OpenCommand --|> Command
-NumberCommand --|> Command
-ToggleNumberCommand --|> Command
-SetLineGuideCommand --|> Command
-SyntaxCommand --|> Command
-HelpCommand --|> Command
-QuitCommand --|> Command
-ForceQuitCommand --|> Command
-WriteQuitCommand --|> Command
-RevertCommand --|> Command
+OtherCommands --|> Command
 
 ' Associations: collaborators and notification relationships.
 EditorController "1" -- "1" EditorModel : model
