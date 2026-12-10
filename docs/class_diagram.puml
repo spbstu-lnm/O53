@@ -92,7 +92,7 @@ package "MVC application" {
 
   class EditorController {
     +model: EditorModel
-    +view: EditorView
+    +view: EditorDisplay
     +history: CommandHistory
     +key_input: KeyInput
     +page_metrics: PageMetrics
@@ -106,7 +106,7 @@ package "MVC application" {
     +last_search_forward: bool
     +commands: dict[str, Command]
 
-    +__init__(model, view, key_input, page_metrics)
+    +__init__(model, view: EditorDisplay, key_input, page_metrics)
     +set_message(message)
     +toggle_guideline(column)
     -_execute_action(method_name, args)
@@ -251,6 +251,10 @@ package "View rendering" {
 
 
 package "Terminal output" {
+  interface EditorDisplay {
+    +draw(mode, input_text, status_message, guideline_column)
+  }
+
   interface ScreenOutput {
     +refresh_size()
     +clear()
@@ -438,7 +442,7 @@ package "Test doubles" {
     +on_model_changed(snapshot)
   }
 
-  class "DummyWindow (test_curses_adapter.py)" as TestAdapterDummyWindow {
+  class "DummyWindow (test_output_adapter.py)" as TestOutputAdapterDummyWindow {
     +highlights: list
     +__init__()
     +getmaxyx()
@@ -485,12 +489,14 @@ package "Test doubles" {
 ' Generalization: these abstract types use Python ABC and Protocol.
 Command --|> ABC
 ModelObserver --|> Protocol
+EditorDisplay --|> Protocol
 KeyInput --|> Protocol
 PageMetrics --|> Protocol
 ScreenOutput --|> Protocol
 
 ' Realization: EditorView implements the ModelObserver contract.
 EditorView ..|> ModelObserver
+EditorView ..|> EditorDisplay
 
 ' Generalization: concrete commands inherit the abstract Command class.
 ModelActionCommand --|> Command
@@ -508,7 +514,7 @@ RevertCommand --|> Command
 
 ' Aggregation: references are supplied by another component or remain independent.
 EditorController "1" o-- "1" EditorModel : model
-EditorController "1" o-- "1" EditorView : view
+EditorController "1" o-- "1" EditorDisplay : renderer
 EditorController "1" o-- "1" CommandHistory : history
 EditorController "1" o-- "1" KeyInput : input source
 EditorController "1" o-- "1" PageMetrics : viewport metrics
