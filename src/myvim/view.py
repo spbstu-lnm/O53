@@ -1,17 +1,17 @@
 """Curses view driven by immutable model-observer snapshots."""
 
-import curses
 import re
 
 from .curses_adapter import CursesOutputAdapter
 from .model import EditorSnapshot, ModelObserver
+from .display_style import DisplayStyle
 
 
 class PlainTextRenderer:
     """Base text renderer."""
 
     def render(self, text):
-        return [(text, 0)]
+        return [(text, DisplayStyle.DEFAULT)]
 
 
 class SyntaxHighlightingDecorator:
@@ -32,12 +32,13 @@ class SyntaxHighlightingDecorator:
             if match.start() > position:
                 parts.extend(self.wrapped.render(text[position:match.start()]))
             token = match.group()
-            color = 2 if token.startswith("#") else 3 if token[0].isdigit() else 1
-            try:
-                attribute = curses.color_pair(color)
-            except curses.error:
-                attribute = 0
-            parts.append((token, attribute))
+            if token.startswith("#"):
+                style = DisplayStyle.COMMENT
+            elif token[0].isdigit():
+                style = DisplayStyle.NUMBER
+            else:
+                style = DisplayStyle.KEYWORD
+            parts.append((token, style))
             position = match.end()
         if position < len(text):
             parts.extend(self.wrapped.render(text[position:]))
@@ -85,14 +86,6 @@ class EditorView(ModelObserver):
         self.top_line = 0
         self.plain_renderer = PlainTextRenderer()
         self.syntax_renderer = SyntaxHighlightingDecorator(self.plain_renderer)
-        try:
-            curses.start_color()
-            curses.use_default_colors()
-            curses.init_pair(1, curses.COLOR_CYAN, -1)
-            curses.init_pair(2, curses.COLOR_GREEN, -1)
-            curses.init_pair(3, curses.COLOR_YELLOW, -1)
-        except curses.error:
-            pass
 
     def on_model_changed(self, snapshot: EditorSnapshot) -> None:
         """Receive a model update; the view never queries the model directly."""
@@ -157,7 +150,7 @@ class EditorView(ModelObserver):
             prefix = f"{index+1:>5} " if snapshot.numbered else ""
             if index < snapshot.line_count:
                 text = snapshot.lines[index].decode("latin-1")
-                self.output.write(screen_row, 0, prefix, curses.A_DIM)
+                self.output.write(screen_row, 0, prefix, DisplayStyle.DIM)
                 text_column = 0
                 for part, attr in self._segments(text):
                     expanded, next_column = self._expand_tabs(
@@ -189,7 +182,7 @@ class EditorView(ModelObserver):
             status_row,
             0,
             status.ljust(width)[:width],
-            curses.A_REVERSE,
+            DisplayStyle.STATUS,
         )
 
         if command_mode:
@@ -199,7 +192,7 @@ class EditorView(ModelObserver):
                 "SEARCH_BACKWARD": "?",
             }[mode]
             prompt_text = (prompt + input_text).ljust(width)[:width]
-            self.output.write(height - 1, 0, prompt_text, curses.A_REVERSE)
+            self.output.write(height - 1, 0, prompt_text, DisplayStyle.STATUS)
             self.output.move_cursor(
                 height - 1,
                 min(len(prompt + input_text), width - 1),
