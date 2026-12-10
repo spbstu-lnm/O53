@@ -6,7 +6,7 @@ import curses
 from .controller import EditorController
 from .model import EditorModel
 from .input_adapter import CursesKeyInput, CursesPageMetrics
-from .curses_adapter import CursesOutputAdapter
+from .output_adapter import CursesOutputAdapter
 from .view import EditorView
 
 
