@@ -126,13 +126,13 @@ package "MVC application" {
   class EditorView {
     +TAB_WIDTH: int
     +HELP_TEXT: tuple[str]
-    +output: CursesOutputAdapter
+    +output: ScreenOutput
     +snapshot: Optional[EditorSnapshot]
     +top_line: int
     +plain_renderer: PlainTextRenderer
     +syntax_renderer: SyntaxHighlightingDecorator
 
-    +__init__(window)
+    +__init__(output: ScreenOutput)
     +on_model_changed(snapshot)
     -_segments(text)
     -_draw_help()
@@ -251,6 +251,18 @@ package "View rendering" {
 
 
 package "Terminal output" {
+  interface ScreenOutput {
+    +refresh_size()
+    +clear()
+    +write(y, x, text, style)
+    +highlight(y, x, style)
+    +move_cursor(y, x)
+    +show_cursor(visible)
+    +set_cursor_style(shape, blink)
+    +reset_cursor_style()
+    +refresh()
+  }
+
   class CursesOutputAdapter <<Adapter>> {
     +CURSOR_STYLES: dict
     +DEC_SCUSR_TERMINALS: tuple
@@ -449,6 +461,8 @@ package "Test doubles" {
     +keypad(enabled)
   }
 
+  class "DummyOutput (test_main.py)" as TestMainDummyOutput <<test double>>
+
   class "DummyModel (test_main.py)" as TestMainDummyModel <<test double>> {
     +add_observer(observer)
   }
@@ -473,6 +487,7 @@ Command --|> ABC
 ModelObserver --|> Protocol
 KeyInput --|> Protocol
 PageMetrics --|> Protocol
+ScreenOutput --|> Protocol
 
 ' Realization: EditorView implements the ModelObserver contract.
 EditorView ..|> ModelObserver
@@ -503,7 +518,8 @@ ModelObserver "0..*" -- "1" EditorSnapshot : notification payload
 CursesOutputAdapter "1" o-- "1" CursesWindow : window
 CursesKeyInput "1" o-- "1" CursesWindow : window
 CursesPageMetrics "1" o-- "1" CursesWindow : window
-CursesOutputAdapter "1" -- "1" DisplayStyle : maps styles
+CursesOutputAdapter "1" ..> "1" DisplayStyle : maps styles
+CursesOutputAdapter ..|> ScreenOutput
 StringOperations "0..*" o-- "1" ByteString : wrapped
 SyntaxHighlightingDecorator "1" o-- "1" PlainTextRenderer : wrapped
 
@@ -512,7 +528,7 @@ EditorModel "1" *-- "1..*" ByteString : lines
 ByteString "1" *-- "1" MyString : value (native backend)
 ByteString "1" *-- "1" Fallback : value (Python fallback)
 EditorController "1" *-- "11" Command : commands
-EditorView "1" *-- "1" CursesOutputAdapter : output
+EditorView "1" o-- "1" ScreenOutput : output
 EditorView "1" *-- "1" PlainTextRenderer : plain_renderer
 EditorView "1" *-- "1" SyntaxHighlightingDecorator : syntax_renderer
 
@@ -528,6 +544,7 @@ TestControllerDummyInput ..|> KeyInput
 TestControllerDummyMetrics ..|> PageMetrics
 TestInputDummyWindow "1" -- "0..*" Key : returns
 TestMainDummyController "1" o-- "1" TestMainDummyView : view
+TestMainDummyController "1" o-- "1" TestMainDummyOutput : output
 TestMainDummyController "1" o-- "1" TestMainDummyInput : input
 TestMainDummyController "1" o-- "1" TestMainDummyMetrics : metrics
 TestMainDummyModel "1" -- "1" TestMainDummyView : notifies on subscription
