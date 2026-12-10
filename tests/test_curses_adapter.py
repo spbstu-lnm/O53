@@ -74,3 +74,9 @@ def test_output_adapter_does_not_read_keyboard_input():
     adapter = CursesOutputAdapter(DummyWindow())
 
     assert not hasattr(adapter, "read_key")
+
+
+def test_output_adapter_does_not_read_keyboard_input():
+    adapter = CursesOutputAdapter(DummyWindow())
+
+    assert not hasattr(adapter, "read_key")
