@@ -5,9 +5,10 @@ import os
 import sys
 
 from .display_style import DisplayStyle
+from .output_port import ScreenOutput
 
 
-class CursesOutputAdapter:
+class CursesOutputAdapter(ScreenOutput):
     CURSOR_STYLES = {
         ("block", True): 1,  # Blinking block.
         ("block", False): 2,  # Steady block.
