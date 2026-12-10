@@ -1,6 +1,7 @@
 import curses
 
-from myvim.input_adapter import CursesKeyInput, CursesPageMetrics, Key
+from myvim.input_adapter import CursesKeyInput, CursesPageMetrics
+from myvim.input_port import Key
 
 
 class DummyWindow:
