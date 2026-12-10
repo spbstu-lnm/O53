@@ -26,6 +26,9 @@ def test_terminal_adapters_are_injected_into_controller(monkeypatch):
             assert enabled
             events.append("keypad")
 
+    class DummyOutput:
+        pass
+
     class DummyView:
         def on_model_changed(self, snapshot):
             events.append("subscribe")
@@ -54,7 +57,8 @@ def test_terminal_adapters_are_injected_into_controller(monkeypatch):
             events.append("editor")
 
     monkeypatch.setattr(app, "EditorModel", lambda filename: DummyModel())
-    monkeypatch.setattr(app, "EditorView", lambda window: DummyView())
+    monkeypatch.setattr(app, "CursesOutputAdapter", lambda window: DummyOutput())
+    monkeypatch.setattr(app, "EditorView", lambda output: DummyView())
     monkeypatch.setattr(app, "CursesKeyInput", lambda window: DummyInput())
     monkeypatch.setattr(app, "CursesPageMetrics", lambda window: DummyMetrics())
     monkeypatch.setattr(app, "EditorController", DummyController)
