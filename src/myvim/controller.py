@@ -16,13 +16,14 @@ from .commands import (
 )
 from .history import CommandHistory
 from .input_port import Key, KeyInput, PageMetrics
+from .view_port import EditorDisplay
 
 
 class EditorController:
     def __init__(
         self,
         model,
-        view,
+        view: EditorDisplay,
         key_input: KeyInput,
         page_metrics: PageMetrics,
     ):
