@@ -3,6 +3,8 @@
 import curses
 
 from .input_port import Key
+
+
 class CursesKeyInput:
     """Translate curses key codes into application-level key events."""
 
