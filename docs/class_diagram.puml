@@ -46,7 +46,6 @@ package "Model" {
     +saved_state: tuple
     -_checkpoint_line: int
     -_checkpoint_data: bytes
-
     +__init__(filename)
     +numbered: bool
     +syntax_highlight: bool
@@ -127,7 +126,6 @@ package "View" {
     +top_line: int
     +plain_renderer: PlainTextRenderer
     +syntax_renderer: SyntaxHighlightingDecorator
-
     +__init__(output)
     +on_model_changed(snapshot)
     -_segments(text)
@@ -186,7 +184,6 @@ package "Controller" {
     +last_search: bytes
     +last_search_forward: bool
     +commands: dict[str, Command]
-
     +__init__(model, view, key_input, page_metrics)
     +set_message(message)
     +toggle_guideline(column)
@@ -216,49 +213,17 @@ package "Controller" {
     +__str__()
   }
 
-  class SaveCommand {
-    +execute(controller, argument)
-  }
-
-  class OpenCommand {
-    +execute(controller, argument)
-  }
-
-  class NumberCommand {
-    +execute(controller, argument)
-  }
-
-  class ToggleNumberCommand {
-    +execute(controller, argument)
-  }
-
-  class SetLineGuideCommand {
-    +execute(controller, argument)
-  }
-
-  class SyntaxCommand {
-    +execute(controller, argument)
-  }
-
-  class HelpCommand {
-    +execute(controller, argument)
-  }
-
-  class QuitCommand {
-    +execute(controller, argument)
-  }
-
-  class ForceQuitCommand {
-    +execute(controller, argument)
-  }
-
-  class WriteQuitCommand {
-    +execute(controller, argument)
-  }
-
-  class RevertCommand {
-    +execute(controller, argument)
-  }
+  class SaveCommand { +execute(controller, argument) }
+  class OpenCommand { +execute(controller, argument) }
+  class NumberCommand { +execute(controller, argument) }
+  class ToggleNumberCommand { +execute(controller, argument) }
+  class SetLineGuideCommand { +execute(controller, argument) }
+  class SyntaxCommand { +execute(controller, argument) }
+  class HelpCommand { +execute(controller, argument) }
+  class QuitCommand { +execute(controller, argument) }
+  class ForceQuitCommand { +execute(controller, argument) }
+  class WriteQuitCommand { +execute(controller, argument) }
+  class RevertCommand { +execute(controller, argument) }
 
   class CommandHistory <<Singleton>> {
     -{static} _instance: CommandHistory
@@ -296,7 +261,6 @@ package "Curses" {
     -_cursor_style_capability: bytes | None
     -_cursor_reset_capability: bytes | None
     -_supports_decscusr: bool
-
     +__init__(window)
     +refresh_size()
     +clear()
@@ -399,24 +363,24 @@ ForceQuitCommand --|> Command
 WriteQuitCommand --|> Command
 RevertCommand --|> Command
 
-' Associations: injected collaborators, observer notifications, and data usage.
-EditorController "1" o-- "1" EditorModel : model
-EditorController "1" o-- "1" EditorDisplay : view
-EditorController "1" o-- "1" KeyInput : input source
-EditorController "1" o-- "1" PageMetrics : viewport metrics
-EditorController "1" o-- "1" CommandHistory : history
+' Associations: collaborators and notification relationships.
+EditorController "1" -- "1" EditorModel : model
+EditorController "1" -- "1" EditorDisplay : view
+EditorController "1" -- "1" KeyInput : input source
+EditorController "1" -- "1" PageMetrics : viewport metrics
+EditorController "1" -- "1" CommandHistory : history
 EditorModel "1" -- "0..*" ModelObserver : observers
 EditorModel "1" -- "0..*" EditorSnapshot : creates snapshots
 EditorView "1" -- "0..1" EditorSnapshot : latest snapshot
-EditorView "1" o-- "1" ScreenOutput : output
+EditorView "1" -- "1" ScreenOutput : output
 Command "0..*" -- "1" EditorController : execute argument
 CursesKeyInput "1" -- "1..*" Key : KEY_MAP
 CursesOutputAdapter "1" -- "1..*" DisplayStyle : style mapping
 EditorModel "1" -- "0..*" StringOperations : creates for word operations
+SyntaxHighlightingDecorator "1" -- "1" PlainTextRenderer : wrapped renderer
 
-' Aggregation: decorators refer to objects with an independent lifetime.
+' Aggregation: decorators wrap independently-lived components.
 StringOperations "0..*" o-- "1" ByteString : wrapped
-SyntaxHighlightingDecorator "1" o-- "1" PlainTextRenderer : wrapped
 
 ' Composition: owners create and retain their parts.
 EditorModel "1" *-- "1..*" ByteString : lines
@@ -426,6 +390,9 @@ EditorController "1" *-- "12" Command : command objects
 ByteString "1" *-- "0..1" MyString : native backend
 ByteString "1" *-- "0..1" Fallback : Python fallback
 
-' The native and Python fallback values are mutually exclusive at runtime.
+note right of ByteString
+  Exactly one storage backend is active:
+  MyString or Fallback.
+end note
 
 @enduml
