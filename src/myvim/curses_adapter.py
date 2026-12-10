@@ -4,6 +4,8 @@ import curses
 import os
 import sys
 
+from .display_style import DisplayStyle
+
 
 class CursesOutputAdapter:
     CURSOR_STYLES = {
@@ -21,6 +23,29 @@ class CursesOutputAdapter:
         self.window = window
         self.refresh_size()
         self._cursor_style_code = None
+        self._attributes = {
+            DisplayStyle.DEFAULT: 0,
+            DisplayStyle.DIM: curses.A_DIM,
+            DisplayStyle.STATUS: curses.A_REVERSE,
+            DisplayStyle.GUIDELINE: curses.A_REVERSE,
+        }
+        try:
+            curses.start_color()
+            curses.use_default_colors()
+            curses.init_pair(1, curses.COLOR_CYAN, -1)
+            curses.init_pair(2, curses.COLOR_GREEN, -1)
+            curses.init_pair(3, curses.COLOR_YELLOW, -1)
+            self._attributes.update({
+                DisplayStyle.KEYWORD: curses.color_pair(1),
+                DisplayStyle.COMMENT: curses.color_pair(2),
+                DisplayStyle.NUMBER: curses.color_pair(3),
+            })
+        except curses.error:
+            self._attributes.update({
+                DisplayStyle.KEYWORD: 0,
+                DisplayStyle.COMMENT: 0,
+                DisplayStyle.NUMBER: 0,
+            })
         try:
             self._terminal_fd = sys.stdout.fileno()
         except (AttributeError, OSError, ValueError):
@@ -45,25 +70,27 @@ class CursesOutputAdapter:
     def clear(self):
         self.window.erase()
 
-    def write(self, y, x, text, attr=0):
+    def write(self, y, x, text, style=DisplayStyle.DEFAULT):
         if not 0 <= y < self.height or x >= self.width:
             return
+        attribute = self._attributes.get(style, 0)
         try:
             self.window.addstr(
                 y,
                 max(0, x),
                 text[:max(0, self.width - x)],
-                attr,
+                attribute,
             )
         except curses.error:
             pass
 
-    def highlight(self, y, x, attr=curses.A_REVERSE):
-        """Apply an attribute to one cell without replacing its character."""
+    def highlight(self, y, x, style=DisplayStyle.GUIDELINE):
+        """Apply a display style to one cell without replacing its character."""
         if not (0 <= y < self.height and 0 <= x < self.width):
             return
+        attribute = self._attributes.get(style, 0)
         try:
-            self.window.chgat(y, x, 1, attr)
+            self.window.chgat(y, x, 1, attribute)
         except (AttributeError, curses.error):
             pass
 
