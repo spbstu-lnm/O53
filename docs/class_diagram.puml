@@ -518,8 +518,10 @@ ModelObserver "0..*" -- "1" EditorSnapshot : notification payload
 CursesOutputAdapter "1" o-- "1" CursesWindow : window
 CursesKeyInput "1" o-- "1" CursesWindow : window
 CursesPageMetrics "1" o-- "1" CursesWindow : window
-CursesOutputAdapter "1" ..> "1" DisplayStyle : maps styles
+CursesOutputAdapter "1" -- "0..*" DisplayStyle : maps styles
 CursesOutputAdapter ..|> ScreenOutput
+CursesKeyInput ..|> KeyInput
+CursesPageMetrics ..|> PageMetrics
 StringOperations "0..*" o-- "1" ByteString : wrapped
 SyntaxHighlightingDecorator "1" o-- "1" PlainTextRenderer : wrapped
 
