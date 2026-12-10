@@ -213,17 +213,39 @@ package "Controller" {
     +__str__()
   }
 
-  class SaveCommand { +execute(controller, argument) }
-  class OpenCommand { +execute(controller, argument) }
-  class NumberCommand { +execute(controller, argument) }
-  class ToggleNumberCommand { +execute(controller, argument) }
-  class SetLineGuideCommand { +execute(controller, argument) }
-  class SyntaxCommand { +execute(controller, argument) }
-  class HelpCommand { +execute(controller, argument) }
-  class QuitCommand { +execute(controller, argument) }
-  class ForceQuitCommand { +execute(controller, argument) }
-  class WriteQuitCommand { +execute(controller, argument) }
-  class RevertCommand { +execute(controller, argument) }
+  class SaveCommand {
+    +execute(controller, argument)
+  }
+  class OpenCommand {
+    +execute(controller, argument)
+  }
+  class NumberCommand {
+    +execute(controller, argument)
+  }
+  class ToggleNumberCommand {
+    +execute(controller, argument)
+  }
+  class SetLineGuideCommand {
+    +execute(controller, argument)
+  }
+  class SyntaxCommand {
+    +execute(controller, argument)
+  }
+  class HelpCommand {
+    +execute(controller, argument)
+  }
+  class QuitCommand {
+    +execute(controller, argument)
+  }
+  class ForceQuitCommand {
+    +execute(controller, argument)
+  }
+  class WriteQuitCommand {
+    +execute(controller, argument)
+  }
+  class RevertCommand {
+    +execute(controller, argument)
+  }
 
   class CommandHistory <<Singleton>> {
     -{static} _instance: CommandHistory
