@@ -2,9 +2,9 @@
 
 import re
 
-from .curses_adapter import CursesOutputAdapter
 from .model import EditorSnapshot, ModelObserver
 from .display_style import DisplayStyle
+from .output_port import ScreenOutput
 
 
 class PlainTextRenderer:
@@ -80,8 +80,8 @@ class EditorView(ModelObserver):
                 column += 1
         return column
 
-    def __init__(self, window):
-        self.output = CursesOutputAdapter(window)
+    def __init__(self, output: ScreenOutput):
+        self.output = output
         self.snapshot: EditorSnapshot | None = None
         self.top_line = 0
         self.plain_renderer = PlainTextRenderer()
