@@ -1,6 +1,6 @@
 from myvim.controller import EditorController
 from myvim.history import CommandHistory
-from myvim.input_adapter import Key
+from myvim.input_port import Key
 from myvim.model import EditorModel
 from myvim.strings import ByteString
 
