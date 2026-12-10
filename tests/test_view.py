@@ -2,7 +2,7 @@ import curses
 
 from myvim.display_style import DisplayStyle
 from myvim.model import EditorModel
-from myvim.curses_adapter import CursesOutputAdapter
+from myvim.output_adapter import CursesOutputAdapter
 from myvim.view import (
     EditorView,
     PlainTextRenderer,
