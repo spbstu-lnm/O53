@@ -145,7 +145,7 @@ class EditorController:
                 self.mode = "NORMAL"
         elif key is Key.BACKSPACE:
             self.command_buffer = self.command_buffer[:-1]
-        elif 32 <= key <= 255:
+        elif isinstance(key, int) and 32 <= key <= 255:
             self.command_buffer += chr(key)
 
     def _search_key(self, key):
@@ -166,7 +166,7 @@ class EditorController:
             self.mode = "NORMAL"
         elif key is Key.BACKSPACE:
             self.search_buffer = self.search_buffer[:-1]
-        elif 32 <= key <= 255:
+        elif isinstance(key, int) and 32 <= key <= 255:
             self.search_buffer += chr(key)
 
     def _insert_key(self, key):
@@ -191,13 +191,13 @@ class EditorController:
             self._execute_action("insert_newline")
         elif key == 9:
             self._execute_action("insert_bytes", b"\t")
-        elif 32 <= key <= 255:
+        elif isinstance(key, int) and 32 <= key <= 255:
             self._execute_action("insert_bytes", bytes([key]))
 
     def _replace_key(self, key):
         if key is Key.ESCAPE:
             self.mode = "NORMAL"
-        elif 32 <= key <= 255:
+        elif isinstance(key, int) and 32 <= key <= 255:
             self._execute_action("replace_char", key)
             self.mode = "NORMAL"
 
