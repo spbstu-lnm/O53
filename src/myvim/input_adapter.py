@@ -2,10 +2,10 @@
 
 import curses
 
-from .input_port import Key
+from .input_port import Key, KeyInput, PageMetrics
 
 
-class CursesKeyInput:
+class CursesKeyInput(KeyInput):
     """Translate curses key codes into application-level key events."""
 
     KEY_MAP = {
@@ -33,7 +33,7 @@ class CursesKeyInput:
         return self.KEY_MAP.get(code, code)
 
 
-class CursesPageMetrics:
+class CursesPageMetrics(PageMetrics):
     """Expose the usable editor height without involving the View."""
 
     def __init__(self, window, reserved_rows=2):
